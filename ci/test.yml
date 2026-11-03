@@ -54,6 +54,52 @@ unit-test:
       - 6
       - 7
 
+integration-test-android:
+  extends: .needs-unity-license
+  stage: integration-test
+  image: "$ANDROID_IMAGE"
+  tags:
+    - kvm:amd64
+  timeout: 1h
+  variables:
+    KUBERNETES_CPU_REQUEST: '8'
+    KUBERNETES_CPU_LIMIT: '8'
+    KUBERNETES_MEMORY_REQUEST: 16Gi
+    KUBERNETES_MEMORY_LIMIT: 32Gi
+    RUNNER_SCRIPT_TIMEOUT: 50m
+    UNITY_SUPPORT_PATH: /usr/share/unity3d/config
+  parallel:
+    matrix:
+      - UNITY_VERSION_PARTIAL: '2022.3'
+        PROJECT_PATH: 'samples/Datadog Sample'
+  script:
+    - emulator -accel-check
+    - !reference [.shared, init-scripts]
+    - !reference [.shared, install-unity-linux]
+    - |
+      # Preserve the emulator's ADB server from Unity's startup checks.
+      mkdir -p "$HOME/.local/share/unity3d"
+      cat > "$HOME/.local/share/unity3d/prefs" <<'EOF'
+      <unity_prefs version_major="1" version_minor="1">
+        <pref name="AndroidADBKillExternalInstance" type="int">0</pref>
+      </unity_prefs>
+      EOF
+    - adb wait-for-device logcat > integration-test-android-player.log 2>&1 &
+    - dd-unity-integration-test --platform android --android-architecture X86_64 --unity-version "$UNITY_VERSION_PARTIAL" --project "$PROJECT_PATH"
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    reports:
+      junit: integration-test-android.xml
+    paths:
+      - integration-test-android.xml
+      - integration-test-android*.log
+      - "$PROJECT_PATH/Library/DatadogIntegrationTests/mock-server.log"
+  retry:
+    max: 2
+    exit_codes:
+      - 198
+
 integration-test-ios:
   extends: .needs-unity-license
   stage: integration-test
