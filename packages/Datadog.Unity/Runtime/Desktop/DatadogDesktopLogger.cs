@@ -8,67 +8,89 @@ using Datadog.Unity.Logs;
 
 namespace Datadog.Unity.Desktop
 {
-    internal sealed class DatadogDesktopLogger : DdLogger
+    internal sealed class DatadogDesktopLogger : DdLogger, IDisposable
     {
-        private readonly DatadogDesktopPlatform _platform;
-        private readonly IntPtr _logger;
+        // The native logger's attributes and tags must only be accessed by one thread at a time.
+        private readonly object _lock = new();
+        private IntPtr _logger;
 
-        internal DatadogDesktopLogger(DatadogDesktopPlatform platform, DdLogLevel logLevel, float sampleRate, IntPtr logger)
+        internal DatadogDesktopLogger(DdLogLevel logLevel, float sampleRate, IntPtr logger)
             : base(logLevel, sampleRate)
         {
-            _platform = platform;
             _logger = logger;
         }
 
         internal override void PlatformLog(DdLogLevel level, string message, Dictionary<string, object> attributes = null, ErrorInfo error = null)
         {
-            _platform.WithCore(() =>
+            using var nativeAttributes = new DatadogNativeAttribute(attributes);
+            var nativeError = error == null ? default : new DatadogNative.LogError
             {
-                using var nativeAttributes = new DatadogNativeAttribute(attributes);
+                Message = error.Message,
+                Kind = error.Type,
+                Stack = error.StackTrace,
+            };
+            lock (_lock)
+            {
                 if (error == null)
                 {
                     DatadogNative.Log(_logger, level, message, IntPtr.Zero, ref nativeAttributes.Value);
                 }
                 else
                 {
-                    var nativeError = new DatadogNative.LogError
-                    {
-                        Message = error.Message,
-                        Kind = error.Type,
-                        Stack = error.StackTrace,
-                    };
                     DatadogNative.Log(_logger, level, message, ref nativeError, ref nativeAttributes.Value);
                 }
-            });
+            }
         }
 
         public override void AddTag(string tag, string value = null)
         {
-            _platform.WithCore(() => DatadogNative.AddLoggerTag(_logger, value == null ? tag : $"{tag}:{value}"));
+            var nativeTag = value == null ? tag : $"{tag}:{value}";
+            lock (_lock)
+            {
+                DatadogNative.AddLoggerTag(_logger, nativeTag);
+            }
         }
 
         public override void RemoveTag(string tag)
         {
-            _platform.WithCore(() => DatadogNative.RemoveLoggerTag(_logger, tag));
+            lock (_lock)
+            {
+                DatadogNative.RemoveLoggerTag(_logger, tag);
+            }
         }
 
         public override void RemoveTagsWithKey(string key)
         {
-            _platform.WithCore(() => DatadogNative.RemoveLoggerTagsWithKey(_logger, key));
+            lock (_lock)
+            {
+                DatadogNative.RemoveLoggerTagsWithKey(_logger, key);
+            }
         }
 
         public override void AddAttribute(string key, object value)
         {
-            _platform.WithCore(() =>
+            using var nativeValue = new DatadogNativeAttribute(value);
+            lock (_lock)
             {
-                using var nativeValue = new DatadogNativeAttribute(value);
                 DatadogNative.AddLoggerAttribute(_logger, key, ref nativeValue.Value);
-            });
+            }
         }
 
         public override void RemoveAttribute(string key)
         {
-            _platform.WithCore(() => DatadogNative.RemoveLoggerAttribute(_logger, key));
+            lock (_lock)
+            {
+                DatadogNative.RemoveLoggerAttribute(_logger, key);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_lock)
+            {
+                DatadogNative.DestroyLogger(_logger);
+                _logger = IntPtr.Zero;
+            }
         }
     }
 }

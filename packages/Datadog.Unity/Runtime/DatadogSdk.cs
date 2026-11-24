@@ -94,6 +94,7 @@ namespace Datadog.Unity
 
         /// <summary>
         /// Shuts down the Datadog SDK.
+        /// On desktop, call from Unity's main thread after background SDK calls have finished.
         /// </summary>
         internal static void Shutdown()
         {
