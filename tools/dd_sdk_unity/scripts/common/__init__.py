@@ -5,9 +5,17 @@
 """
 Common library code used by dd-sdk-unity Python scripts.
 """
+import argparse
 from typing import Literal
 
 type MobilePlatform = Literal['ios', 'android']
 type TargetPlatform = MobilePlatform | Literal['webgl', 'macos']
 type DeviceTarget = Literal['simulator', 'device']
 type TestMode = Literal['EditMode', 'PlayMode']
+
+
+def parse_test_filters(value: str) -> list[str]:
+    filters = [part.strip() for part in value.split(',') if part.strip()]
+    if not filters:
+        raise argparse.ArgumentTypeError('Provide at least one test name or pattern')
+    return filters
