@@ -10,8 +10,7 @@ import os
 
 from junitparser.junitparser import JUnitXml, TestCase
 
-from dd_sdk_unity.scripts.common import TestMode
-from dd_sdk_unity.scripts.common.arguments import parse_test_filters
+from dd_sdk_unity.scripts.common import TestMode, parse_test_filters
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.unity import UnityCli, resolve_unity_install
 from dd_sdk_unity.scripts.common.xslt import transform_nunit_to_junit

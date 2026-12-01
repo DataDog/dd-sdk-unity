@@ -20,9 +20,8 @@ from types import FrameType
 
 from junitparser.junitparser import JUnitXml, TestCase
 
-from dd_sdk_unity.scripts.common import DeviceTarget, TargetPlatform
+from dd_sdk_unity.scripts.common import DeviceTarget, TargetPlatform, parse_test_filters
 from dd_sdk_unity.scripts.common.apple.simulator import run_simulator_tests
-from dd_sdk_unity.scripts.common.arguments import parse_test_filters
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.simulator import run_default_simulator
 from dd_sdk_unity.scripts.common.unity import (
