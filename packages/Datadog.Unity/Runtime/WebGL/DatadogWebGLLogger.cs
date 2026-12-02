@@ -5,8 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
-using Newtonsoft.Json;
 
 namespace Datadog.Unity.WebGL
 {
@@ -41,7 +41,7 @@ namespace Datadog.Unity.WebGL
             {
                 { key, value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonArg);
+            var jsonString = DatadogJson.Serialize(jsonArg);
             DDLogs_AddAttribute(_loggerId, jsonString);
         }
 
@@ -53,7 +53,7 @@ namespace Datadog.Unity.WebGL
         internal override void PlatformLog(DdLogLevel level, string message,
             Dictionary<string, object> attributes = null, ErrorInfo error = null)
         {
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
             if (jsonAttributes == string.Empty)
             {
                 // Require an empty object for JSON.parse to work

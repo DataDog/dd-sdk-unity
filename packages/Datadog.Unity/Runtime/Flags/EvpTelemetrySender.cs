@@ -49,7 +49,7 @@ namespace Datadog.Unity.Flags
                 return;
             }
 
-            var json = JsonConvert.SerializeObject(exposure) + "\n";
+            var json = DatadogJson.Serialize(exposure) + "\n";
             SendRequest(_exposureEndpoint, "text/plain; charset=utf-8", json, "exposure event");
         }
 
@@ -64,7 +64,7 @@ namespace Datadog.Unity.Flags
                 return;
             }
 
-            var json = JsonConvert.SerializeObject(new BatchPayload
+            var json = DatadogJson.Serialize(new BatchPayload
             {
                 Context = _batchContext,
                 FlagEvaluations = evaluations,

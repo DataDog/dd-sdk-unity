@@ -24,7 +24,6 @@ namespace Datadog.Unity.Flags
 
     /// <summary>
     /// Exposure event sent to /api/v2/exposures (NDJSON, one object per line).
-    /// Serialise directly with <c>JsonConvert.SerializeObject</c>.
     /// </summary>
     internal class ExposureEvent
     {

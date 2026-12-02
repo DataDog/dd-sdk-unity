@@ -5,8 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Datadog.Unity.Core;
 using Datadog.Unity.Rum;
-using Newtonsoft.Json;
 
 namespace Datadog.Unity.iOS
 {
@@ -22,7 +22,7 @@ namespace Datadog.Unity.iOS
         public void StartView(string key, string name = null, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_StartView(key, name, jsonAttributes);
         }
@@ -30,7 +30,7 @@ namespace Datadog.Unity.iOS
         public void StopView(string key, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_StopView(key, jsonAttributes);
         }
@@ -38,7 +38,7 @@ namespace Datadog.Unity.iOS
         public void AddAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_AddAction(type.ToString(), name, jsonAttributes);
         }
@@ -46,7 +46,7 @@ namespace Datadog.Unity.iOS
         public void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_StartAction(type.ToString(), name, jsonAttributes);
         }
@@ -54,7 +54,7 @@ namespace Datadog.Unity.iOS
         public void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_StopAction(type.ToString(), name, jsonAttributes);
         }
@@ -80,7 +80,7 @@ namespace Datadog.Unity.iOS
 
             attributes ??= new Dictionary<string, object>();
 
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             var errorType = error?.Type;
             var errorMessage = error?.Message;
@@ -91,7 +91,7 @@ namespace Datadog.Unity.iOS
         public void StartResource(string key, RumHttpMethod httpMethod, string url, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogRumBridge.DatadogRum_StartResource(key, httpMethod.ToString(), url, jsonAttributes);
         }
@@ -100,7 +100,7 @@ namespace Datadog.Unity.iOS
             Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             // Note - using -1 as a special value to mean null, as sending optionals to C from C# is... difficult
             DatadogRumBridge.DatadogRum_StopResource(key, kind.ToString(), statusCode ?? -1, size ?? -1, jsonAttributes);
@@ -115,7 +115,7 @@ namespace Datadog.Unity.iOS
         public void StopResourceWithError(string key, ErrorInfo error, Dictionary<string, object> attributes = null)
         {
             attributes ??= new Dictionary<string, object>();
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             var errorType = error?.Type;
             var errorMessage = error?.Message;
@@ -130,7 +130,7 @@ namespace Datadog.Unity.iOS
             {
                 { "value", value },
             };
-            var encodedValue = JsonConvert.SerializeObject(valueDict);
+            var encodedValue = DatadogJson.Serialize(valueDict);
             DatadogRumBridge.DatadogRum_AddAttribute(key, encodedValue);
         }
 

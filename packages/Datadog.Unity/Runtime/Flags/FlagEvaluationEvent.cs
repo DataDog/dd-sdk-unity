@@ -45,7 +45,6 @@ namespace Datadog.Unity.Flags
 
     /// <summary>
     /// Aggregated flag evaluation event sent to /api/v2/flagevaluation.
-    /// Serialise directly with <c>JsonConvert.SerializeObject</c>.
     /// </summary>
     internal class FlagEvaluationEvent
     {

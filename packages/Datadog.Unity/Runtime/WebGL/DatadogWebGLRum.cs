@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Datadog.Unity.Core;
 using Datadog.Unity.Rum;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -60,7 +61,7 @@ namespace Datadog.Unity.WebGL
             browserSdkConfig.telemetryConfigurationSampleRate = 100f;
 #endif
 
-            var configurationJson = JsonConvert.SerializeObject(browserSdkConfig);
+            var configurationJson = DatadogJson.Serialize(browserSdkConfig);
 
             DDRum_InitRum(configurationJson);
         }
@@ -76,7 +77,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_StartView(viewName, attributesJson);
@@ -97,7 +98,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_AddAction(
@@ -108,7 +109,7 @@ namespace Datadog.Unity.WebGL
 
         public void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
-            var attributesJson = attributes != null ? JsonConvert.SerializeObject(attributes) : "{}";
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
 
             DDRum_StartAction(
                 type.ToWebValue(),
@@ -118,7 +119,7 @@ namespace Datadog.Unity.WebGL
 
         public void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
-            var attributesJson = attributes != null ? JsonConvert.SerializeObject(attributes) : "{}";
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
 
             DDRum_StopAction(
                 type.ToWebValue(),
@@ -136,7 +137,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_AddError(
@@ -151,7 +152,7 @@ namespace Datadog.Unity.WebGL
         {
             _resourceInfos[key] = new ResourceInfo(httpMethod, url, attributes);
 
-            var attributesJson = attributes != null ? JsonConvert.SerializeObject(attributes) : "{}";
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
 
             DDRum_StartResource(key, httpMethod.ToWebValue(), url, attributesJson);
         }
@@ -191,7 +192,7 @@ namespace Datadog.Unity.WebGL
                 stopOptions["size"] = size.Value;
             }
 
-            DDRum_StopResource(resourceInfo.Url, JsonConvert.SerializeObject(stopOptions));
+            DDRum_StopResource(resourceInfo.Url, DatadogJson.Serialize(stopOptions));
         }
 
         public void StopResourceWithError(string key, string errorType, string errorMessage, Dictionary<string, object> attributes = null)
@@ -224,7 +225,7 @@ namespace Datadog.Unity.WebGL
                 }
             }
 
-            var attributesJson = errorAttributes != null ? JsonConvert.SerializeObject(errorAttributes) : "{}";
+            var attributesJson = errorAttributes != null ? DatadogJson.Serialize(errorAttributes) : "{}";
 
             DDRum_AddResourceError(resourceInfo.Method.ToWebValue(), resourceInfo.Url, error.Type, error.Message, error.StackTrace, attributesJson);
         }
@@ -242,7 +243,7 @@ namespace Datadog.Unity.WebGL
                 { "key", key },
                 { "value", value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonArg);
+            var jsonString = DatadogJson.Serialize(jsonArg);
             DDRum_AddAttribute(jsonString);
         }
 
@@ -270,7 +271,7 @@ namespace Datadog.Unity.WebGL
                 { "name", key },
                 { "value", value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonFeatureFlag);
+            var jsonString = DatadogJson.Serialize(jsonFeatureFlag);
             DDRum_AddFeatureFlagEvaluation(jsonString);
         }
 

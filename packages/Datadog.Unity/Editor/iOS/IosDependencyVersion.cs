@@ -5,7 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Newtonsoft.Json;
+using Datadog.Unity.Core;
 
 namespace Datadog.Unity.Editor.iOS
 {
@@ -61,7 +61,7 @@ namespace Datadog.Unity.Editor.iOS
 
         internal static IosDependencyPinData Parse(string json)
         {
-            var data = JsonConvert.DeserializeObject<IosDependencyPinData>(json);
+            var data = DatadogJson.Deserialize<IosDependencyPinData>(json);
             var artifact = data?.artifacts?.ios;
             if (data == null || string.IsNullOrEmpty(data.version) || artifact == null ||
                 string.IsNullOrEmpty(artifact.destination) || artifact.files == null || artifact.files.Count == 0)

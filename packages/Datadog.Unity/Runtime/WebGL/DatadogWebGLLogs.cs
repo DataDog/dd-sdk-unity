@@ -5,8 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
-using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting;
@@ -36,10 +36,7 @@ namespace Datadog.Unity.WebGL
             logConfig.telemetryConfigurationSampleRate = 100f;
 #endif
 
-            var jsConfig = JsonConvert.SerializeObject(logConfig, new JsonSerializerSettings()
-            {
-                NullValueHandling = NullValueHandling.Ignore
-            });
+            var jsConfig = DatadogJson.Serialize(logConfig);
             DDLogs_InitLogs(jsConfig);
         }
 
@@ -52,10 +49,7 @@ namespace Datadog.Unity.WebGL
                 name = options.Name ?? "default",
                 service = options.Service,
             };
-            var jsonConfig = JsonConvert.SerializeObject(webLoggerConfig, new JsonSerializerSettings()
-            {
-                NullValueHandling = NullValueHandling.Ignore,
-            });
+            var jsonConfig = DatadogJson.Serialize(webLoggerConfig);
             DDLogs_CreateLogger(loggerId, jsonConfig);
             return logger;
         }
@@ -82,7 +76,7 @@ namespace Datadog.Unity.WebGL
 
         internal void AddGlobalAttributes(Dictionary<string, object> attributes)
         {
-            DDLogs_AddGlobalAttributes(JsonConvert.SerializeObject(attributes));
+            DDLogs_AddGlobalAttributes(DatadogJson.Serialize(attributes));
         }
 
         internal void RemoveGlobalAttribute(string key)
