@@ -45,8 +45,7 @@ private struct UnityConfiguration: Decodable {
     let VitalsUpdateFrequency: Int
     let SessionSampleRate: Float
     let TelemetrySampleRate: Float
-    let TrackNonFatalAppHangs: Bool
-    let NonFatalAppHangThreshold: Double
+    let NonFatalAppHangThreshold: Double?
     let EnableTimeseries: Bool
     let TimeseriesTypes: Int
 
@@ -160,7 +159,7 @@ func Datadog_Initialize(optionsJSON: CString, buildID: CString, sdkVersion: CStr
             rumConfig.vitalsUpdateFrequency = try options.vitalsUpdateFrequency()
             rumConfig.sessionSampleRate = options.SessionSampleRate
             rumConfig.telemetrySampleRate = options.TelemetrySampleRate
-            rumConfig.appHangThreshold = options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : nil
+            rumConfig.appHangThreshold = options.NonFatalAppHangThreshold
             if options.EnableTimeseries {
                 rumConfig.timeseries = RUM.Configuration.Timeseries(collectTypes: try options.timeseriesTypes())
             }

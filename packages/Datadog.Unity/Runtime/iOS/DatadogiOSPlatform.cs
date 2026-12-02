@@ -91,8 +91,7 @@ namespace Datadog.Unity.iOS
                 VitalsUpdateFrequency = options.VitalsUpdateFrequency,
                 SessionSampleRate = options.SessionSampleRate,
                 TelemetrySampleRate = options.TelemetrySampleRate,
-                TrackNonFatalAppHangs = options.TrackNonFatalAppHangs,
-                NonFatalAppHangThreshold = options.RumEnabled && options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : 0.25f,
+                NonFatalAppHangThreshold = options.RumEnabled && options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : (float?)null,
                 EnableTimeseries = options.EnableTimeseries,
                 TimeseriesTypes = options.TimeseriesTypes,
             };
@@ -368,10 +367,7 @@ namespace Datadog.Unity.iOS
             public float TelemetrySampleRate { get; set; }
 
             [Preserve]
-            public bool TrackNonFatalAppHangs { get; set; }
-
-            [Preserve]
-            public float NonFatalAppHangThreshold { get; set; }
+            public float? NonFatalAppHangThreshold { get; set; }
 
             [Preserve]
             public bool EnableTimeseries { get; set; }
