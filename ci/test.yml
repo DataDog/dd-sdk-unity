@@ -15,7 +15,7 @@ tool-tests:
   tags: ["arch:amd64"]
   rules:
     - changes:
-        - tools/dd_sdk_unity/**/*.py
+        - tools/dd_sdk_unity/**/*
         - pyproject.toml
   script:
     - !reference [.shared, init-scripts]
