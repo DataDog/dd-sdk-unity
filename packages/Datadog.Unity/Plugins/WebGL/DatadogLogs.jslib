@@ -22,7 +22,7 @@ let ddLogsLib = {
     },
 
     DDLogs_SetUserProperties: function(properties) {
-        let jsProperties = JSON.parse(UTF8ToString(properties)) ?? {};
+        let jsProperties = JSON.parse(UTF8ToString(properties)) || {};
         for (var key in jsProperties) {
             DD_LOGS.setUserProperty(key, jsProperties[key]);
         }
@@ -50,7 +50,7 @@ let ddLogsLib = {
 
     DDLogs_AddGlobalAttributes: function(attributes) {
         let attributesStr = UTF8ToString(attributes);
-        let jsAttributes = JSON.parse(attributesStr) ?? {};
+        let jsAttributes = JSON.parse(attributesStr) || {};
         for (var key in jsAttributes) {
             DD_LOGS.setGlobalContextProperty(key, jsAttributes[key]);
         }
@@ -69,7 +69,7 @@ let ddLogsLib = {
         }
 
         let attributesStr = UTF8ToString(attributes);
-        let jsAttributes = JSON.parse(attributesStr) ?? {};
+        let jsAttributes = JSON.parse(attributesStr) || {};
         let jsError = null;
         if (errorMessage && errorKind && errorStackTrace) {
             jsError = new Error(UTF8ToString(errorMessage));
