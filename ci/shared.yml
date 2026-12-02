@@ -9,22 +9,37 @@
     - unity --version
     - brew install xcbeautify
     - dd-unity-install-unity "$UNITY_VERSION_PARTIAL"
+  demo-config:
+    - |
+      DEMO_CLIENT_TOKEN="$(ci-identities-ci-job-client secrets read demo_client_token value 2>/dev/null)" || {
+        DEMO_CLIENT_TOKEN=""
+        echo "Optional demo configuration unavailable; using an empty value."
+      }
+      DEMO_APPLICATION_ID="$(ci-identities-ci-job-client secrets read demo_application_id value 2>/dev/null)" || {
+        DEMO_APPLICATION_ID=""
+        echo "Optional demo configuration unavailable; using an empty value."
+      }
+  ios-signing:
+    - |
+      set +x
+      CERT_BASE64="$(ci-identities-ci-job-client secrets read dev_cert_base64 value 2>/dev/null)" || CERT_BASE64=""
+      PROFILE_BASE64="$(ci-identities-ci-job-client secrets read demo_provisioning_profile_base64 value 2>/dev/null)" || PROFILE_BASE64=""
+      KEY_SECRET="$(ci-identities-ci-job-client secrets read dev_cert_password value 2>/dev/null)" || KEY_SECRET=""
+      export CERT_BASE64 PROFILE_BASE64 KEY_SECRET
 
 .needs-unity-license:
+  variables:
+    DD_DATACENTER: us1.ddbuild.io
+  id_tokens:
+    CI_IDENTITIES_GITLAB_ID_TOKEN:
+      aud: ci-identities
   before_script:
     # Grab the Unity Licensing Server configuration and write it to the system-wide
     # Unity config dir so that the Unity Licensing Client installed alongside our
     # version of Unity knows how to obtain floating licenses
-    - |
-      if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
-        aws_env="$(aws configure export-credentials --format env)"
-        eval "$aws_env"
-      fi
-    - vault login -method=aws -no-print
-    - export UNITY_SERVER_CONFIG=$(vault kv get -field=config kv/aws/arn:aws:iam::486234852809:role/ci-dd-sdk-unity/server-config)
-    - echo $UNITY_SERVER_CONFIG
+    - UNITY_SERVER_CONFIG="$(ci-identities-ci-job-client secrets read server-config config)"
     - sudo mkdir -p "$UNITY_SUPPORT_PATH"
-    - printf "%s\n" "$UNITY_SERVER_CONFIG" | sudo tee "$UNITY_SUPPORT_PATH/services-config.json"
+    - printf "%s\n" "$UNITY_SERVER_CONFIG" | sudo tee "$UNITY_SUPPORT_PATH/services-config.json" >/dev/null
     - sudo chmod -R +r "$UNITY_SUPPORT_PATH"
     - ls -la "$UNITY_SUPPORT_PATH"
   after_script:
