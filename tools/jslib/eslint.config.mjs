@@ -6,7 +6,7 @@ export default [
     {
         files: ["packages/Datadog.Unity/**/*.jslib"],
         languageOptions: {
-            // Unity's Windows Emscripten toolchain uses Node 12.18.1.
+            // Unity 6000.3's Windows Emscripten toolchain uses Node 12.
             ecmaVersion: 2019,
             sourceType: "script",
         },
