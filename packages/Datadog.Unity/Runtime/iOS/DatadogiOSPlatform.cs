@@ -29,7 +29,16 @@ namespace Datadog.Unity.iOS
             if (options.Enabled)
             {
                 var platform = new DatadogiOSPlatform();
-                platform.Init(options);
+                try
+                {
+                    platform.Init(options);
+                }
+                catch (Exception error)
+                {
+                    Debug.LogError(error.Message);
+                    return;
+                }
+
                 DatadogSdk.InitWithPlatform(platform, options);
             }
         }
@@ -46,8 +55,17 @@ namespace Datadog.Unity.iOS
 #if UNITY_INCLUDE_TESTS
             includeTestAssemblies = 1;
 #endif
-            Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
-                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies);
+            var errorBuffer = new byte[4096];
+            var initialized = Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
+                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, errorBuffer, errorBuffer.Length);
+            if (initialized == 0)
+            {
+                var length = Array.IndexOf(errorBuffer, (byte)0);
+                var message = Encoding.UTF8.GetString(errorBuffer, 0, length < 0 ? errorBuffer.Length : length);
+                throw new InvalidOperationException(string.IsNullOrEmpty(message)
+                    ? "Datadog SDK initialization failed."
+                    : message);
+            }
 
             // Debug builds have full file / line info and should not be translated, and if you're not outputting symbols
             // there will be no way to perform the translation, so avoid it.
@@ -295,8 +313,8 @@ namespace Datadog.Unity.iOS
         private static extern void Datadog_ClearAllData();
 
         [DllImport("__Internal")]
-        private static extern void Datadog_Initialize(string options, string buildId, string sdkVersion,
-            string unityVersion, int includeTestAssemblies);
+        private static extern int Datadog_Initialize(string options, string buildId, string sdkVersion,
+            string unityVersion, int includeTestAssemblies, [Out] byte[] errorBuffer, int errorCapacity);
 
         [DllImport("__Internal")]
         private static extern long Datadog_FindImageLoadAddress(string uuid);

@@ -9,6 +9,25 @@ import DatadogLogs
 import DatadogCrashReporting
 import DatadogInternal
 
+private enum UnityConfigurationError: Error, CustomStringConvertible {
+    case invalidEnum(field: String, value: Int)
+    case invalidString(field: String)
+
+    var description: String {
+        switch self {
+        case let .invalidEnum(field, value): return "Invalid \(field) value: \(value)."
+        case let .invalidString(field): return "Missing or invalid \(field); expected a non-empty UTF-8 string."
+        }
+    }
+}
+
+private func requiredString(_ pointer: CString, field: String) throws -> String {
+    guard let value = String(cString: pointer, encoding: .utf8), !value.isEmpty else {
+        throw UnityConfigurationError.invalidString(field: field)
+    }
+    return value
+}
+
 // Field names match the C# runtime configuration payload.
 private struct UnityConfiguration: Decodable {
     let ClientToken: String
@@ -31,7 +50,17 @@ private struct UnityConfiguration: Decodable {
     let EnableTimeseries: Bool
     let TimeseriesTypes: Int
 
-    var site: DatadogSite {
+    func sdkVerbosity() throws -> CoreLoggerLevel {
+        switch SdkVerbosity {
+        case 0: return .debug
+        case 1: return .warn
+        case 2: return .error
+        case 3: return .critical
+        default: throw UnityConfigurationError.invalidEnum(field: "SdkVerbosity", value: SdkVerbosity)
+        }
+    }
+
+    func site() throws -> DatadogSite {
         switch Site {
         case 0: return .us1
         case 1: return .us3
@@ -40,63 +69,108 @@ private struct UnityConfiguration: Decodable {
         case 4: return .us1_fed
         case 5: return .ap1
         case 6: return .ap2
-        default: return .us1
+        default: throw UnityConfigurationError.invalidEnum(field: "Site", value: Site)
         }
     }
 
-    var batchSize: Datadog.Configuration.BatchSize {
+    func batchSize() throws -> Datadog.Configuration.BatchSize {
         switch BatchSize {
         case 0: return .small
+        case 1: return .medium
         case 2: return .large
-        default: return .medium
+        default: throw UnityConfigurationError.invalidEnum(field: "BatchSize", value: BatchSize)
         }
     }
 
-    var uploadFrequency: Datadog.Configuration.UploadFrequency {
+    func uploadFrequency() throws -> Datadog.Configuration.UploadFrequency {
         switch UploadFrequency {
         case 0: return .frequent
+        case 1: return .average
         case 2: return .rare
-        default: return .average
+        default: throw UnityConfigurationError.invalidEnum(field: "UploadFrequency", value: UploadFrequency)
         }
     }
 
-    var batchProcessingLevel: Datadog.Configuration.BatchProcessingLevel {
+    func batchProcessingLevel() throws -> Datadog.Configuration.BatchProcessingLevel {
         switch BatchProcessingLevel {
         case 0: return .low
+        case 1: return .medium
         case 2: return .high
-        default: return .medium
+        default: throw UnityConfigurationError.invalidEnum(field: "BatchProcessingLevel", value: BatchProcessingLevel)
         }
+    }
+
+    func vitalsUpdateFrequency() throws -> RUM.Configuration.VitalsFrequency? {
+        switch VitalsUpdateFrequency {
+        case 0: return nil
+        case 1: return .frequent
+        case 2: return .average
+        case 3: return .rare
+        default: throw UnityConfigurationError.invalidEnum(field: "VitalsUpdateFrequency", value: VitalsUpdateFrequency)
+        }
+    }
+
+    func timeseriesTypes() throws -> Set<RUM.Configuration.TimeseriesType> {
+        guard TimeseriesTypes & ~3 == 0 else {
+            throw UnityConfigurationError.invalidEnum(field: "TimeseriesTypes", value: TimeseriesTypes)
+        }
+        var types: Set<RUM.Configuration.TimeseriesType> = []
+        if TimeseriesTypes & 1 != 0 { types.insert(.memory) }
+        if TimeseriesTypes & 2 != 0 { types.insert(.cpu) }
+        return types
     }
 }
 
 @_cdecl("Datadog_Initialize")
-func Datadog_Initialize(optionsJSON: CString?, buildID: CString?, sdkVersion: CString?,
-                        unityVersion: CString?, includeTestAssemblies: Int32) {
-    guard let json = decodeCString(cString: optionsJSON), let data = json.data(using: .utf8) else {
-        return
-    }
-
+func Datadog_Initialize(optionsJSON: CString, buildID: CString, sdkVersion: CString,
+                        unityVersion: CString, includeTestAssemblies: Int32,
+                        errorBuffer: CString, errorCapacity: Int32) -> Int32 {
+    guard errorCapacity > 0 else { return 0 }
     do {
-        let options = try JSONDecoder().decode(UnityConfiguration.self, from: data)
-        Datadog.verbosityLevel = CoreLoggerLevel(rawValue: options.SdkVerbosity)
+        let json = try requiredString(optionsJSON, field: "optionsJSON")
+        let buildID = try requiredString(buildID, field: "buildID")
+        let sdkVersion = try requiredString(sdkVersion, field: "sdkVersion")
+        let unityVersion = try requiredString(unityVersion, field: "unityVersion")
+        let options = try JSONDecoder().decode(UnityConfiguration.self, from: Data(json.utf8))
+        let verbosity = try options.sdkVerbosity()
         let service = options.ServiceName.flatMap { $0.isEmpty ? nil : $0 }
         var config = Datadog.Configuration(
             clientToken: options.ClientToken,
             env: options.Env,
-            site: options.site,
+            site: try options.site(),
             service: service,
-            batchSize: options.batchSize,
-            uploadFrequency: options.uploadFrequency,
-            batchProcessingLevel: options.batchProcessingLevel
+            batchSize: try options.batchSize(),
+            uploadFrequency: try options.uploadFrequency(),
+            batchProcessingLevel: try options.batchProcessingLevel()
         )
         config._internal_mutation {
             $0.additionalConfiguration = [
                 "_dd.source": "unity",
                 "_dd.native_source_type": "ios+il2cpp",
-                "_dd.build_id": decodeCString(cString: buildID) ?? "",
-                "_dd.sdk_version": decodeCString(cString: sdkVersion) ?? ""
+                "_dd.build_id": buildID,
+                "_dd.sdk_version": sdkVersion
             ]
         }
+        var rumConfiguration: RUM.Configuration?
+        if options.RumEnabled {
+            var rumConfig = RUM.Configuration(applicationID: options.RumApplicationId)
+            if !options.CustomEndpoint.isEmpty {
+                rumConfig.customEndpoint = URL(string: "\(options.CustomEndpoint)/api/v2/rum")
+            }
+            rumConfig.vitalsUpdateFrequency = try options.vitalsUpdateFrequency()
+            rumConfig.sessionSampleRate = options.SessionSampleRate
+            rumConfig.telemetrySampleRate = options.TelemetrySampleRate
+            rumConfig.appHangThreshold = options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : nil
+            if options.EnableTimeseries {
+                rumConfig.timeseries = RUM.Configuration.Timeseries(collectTypes: try options.timeseriesTypes())
+            }
+            if includeTestAssemblies != 0 {
+                rumConfig._internal_mutation { $0.configurationTelemetrySampleRate = 100 }
+            }
+            rumConfiguration = rumConfig
+        }
+
+        Datadog.verbosityLevel = verbosity
         Datadog.initialize(with: config, trackingConsent: .pending)
 
         var logsConfig = Logs.Configuration()
@@ -105,41 +179,23 @@ func Datadog_Initialize(optionsJSON: CString?, buildID: CString?, sdkVersion: CS
         }
         Logs.enable(with: logsConfig)
 
-        if options.RumEnabled {
+        if let rumConfiguration = rumConfiguration {
             DatadogUnityRumContextFeature.register()
-            var rumConfig = RUM.Configuration(applicationID: options.RumApplicationId)
-            if !options.CustomEndpoint.isEmpty {
-                rumConfig.customEndpoint = URL(string: "\(options.CustomEndpoint)/api/v2/rum")
-            }
-            switch options.VitalsUpdateFrequency {
-            case 1: rumConfig.vitalsUpdateFrequency = .frequent
-            case 2: rumConfig.vitalsUpdateFrequency = .average
-            case 3: rumConfig.vitalsUpdateFrequency = .rare
-            default: rumConfig.vitalsUpdateFrequency = nil
-            }
-            rumConfig.sessionSampleRate = options.SessionSampleRate
-            rumConfig.telemetrySampleRate = options.TelemetrySampleRate
-            rumConfig.appHangThreshold = options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : nil
-            if options.EnableTimeseries {
-                var types: Set<RUM.Configuration.TimeseriesType> = []
-                if options.TimeseriesTypes & 1 != 0 { types.insert(.memory) }
-                if options.TimeseriesTypes & 2 != 0 { types.insert(.cpu) }
-                rumConfig.timeseries = RUM.Configuration.Timeseries(collectTypes: types)
-            }
-            if includeTestAssemblies != 0 {
-                rumConfig._internal_mutation { $0.configurationTelemetrySampleRate = 100 }
-            }
-            RUM.enable(with: rumConfig)
+            RUM.enable(with: rumConfiguration)
         }
 
         if options.CrashReportingEnabled {
             CrashReporting.enable()
         }
-        if let version = decodeCString(cString: unityVersion) {
-            CoreRegistry.default.telemetry.configuration(unityVersion: version)
-        }
+        CoreRegistry.default.telemetry.configuration(unityVersion: unityVersion)
+        return 1
     } catch {
-        NSLog("Datadog SDK initialization failed: %@", String(describing: error))
-        return
+        let message = "Datadog SDK initialization failed: \(error)"
+        let bytes = Array(message.utf8.prefix(Int(errorCapacity) - 1))
+        for (index, byte) in bytes.enumerated() {
+            errorBuffer[index] = CChar(bitPattern: byte)
+        }
+        errorBuffer[bytes.count] = 0
+        return 0
     }
 }
