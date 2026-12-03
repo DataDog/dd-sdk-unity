@@ -4,7 +4,7 @@
 
 import json
 import zlib
-from typing import TypedDict
+from typing import TypedDict, override
 
 from flask import Request
 
@@ -106,6 +106,7 @@ class SRSchema(Schema):
         return CardTab(title=f'Records ({records_count})', template='session-replay/records_view.html', object=obj)
 
     @staticmethod
+    @override
     def matches(method: str, path: str) -> bool:
         return method == 'POST' and path.startswith('/api/v2/replay')
 

@@ -6,6 +6,7 @@
 Utility code for logging script output.
 """
 import logging
+from typing import override
 
 
 class ColoredFormatter(logging.Formatter):
@@ -13,6 +14,7 @@ class ColoredFormatter(logging.Formatter):
     RED = '\033[31m'
     RESET = '\033[0m'
     
+    @override
     def format(self, record: logging.LogRecord) -> str:
         message = super().format(record)
         if record.levelno == logging.WARNING:

@@ -5,7 +5,7 @@
 import gzip
 import json
 import zlib
-from typing import Any, TypedDict
+from typing import Any, TypedDict, override
 
 from flask import Request
 
@@ -105,5 +105,6 @@ class RUMSchema(Schema):
         return data
 
     @staticmethod
+    @override
     def matches(method: str, path: str) -> bool:
         return method == 'POST' and path.startswith('/api/v2/rum')

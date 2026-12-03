@@ -277,7 +277,7 @@ def verify_ios_build(version_prefix: str, project_path: str, keep_artifacts: boo
 
 def _merge_results_into_json(out_json: str, results: list[VerifyResult]) -> None:
     os.makedirs(os.path.dirname(out_json), exist_ok=True)
-    existing: list[dict] = []
+    existing: list[dict[str, object]] = []
     if os.path.isfile(out_json):
         with open(out_json, 'r', encoding='utf-8') as infile:
             try:

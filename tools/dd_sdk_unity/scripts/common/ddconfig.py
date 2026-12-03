@@ -9,6 +9,7 @@ import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import override
 
 __dd_settings_asset_filename__ = 'DatadogSettings.asset'
 __dd_settings_asset_relpath__ = os.path.join('Assets', 'Resources', __dd_settings_asset_filename__)
@@ -21,6 +22,7 @@ class FirstPartyHost:
     # This makes some terrible assumptions about how its being used in Yaml in an array,
     # but this is the simplest way to write out these objects without having to perform
     # custom parsing of Unity tags in Yaml.
+    @override
     def __str__(self) -> str:
         return f"\n  - Host: {self.host}\n    TracingHeaderType: {self.tracing_header_type}"
 

@@ -4,11 +4,15 @@
 
 """Structured prompts for Unity SDK PR grouping, release-note drafting, and cleanup."""
 
-from collections.abc import Callable
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Change
+
+
+class Prompt(Protocol):
+    def __call__[T: BaseModel](self, text: str, schema: type[T]) -> T: ...
 
 
 class GroupedPR(BaseModel):
@@ -61,7 +65,7 @@ class ChangelogEntryList(BaseModel):
 
 
 def run_grouped_prs_prompt(
-    prompt: Callable[[str, type[BaseModel]], BaseModel], prs: list[Change]
+    prompt: Prompt, prs: list[Change]
 ) -> GroupedPRs:
     pr_text = "\n".join(f"{pr.number:5d} {pr.title}" for pr in prs)
     result = GroupedPRs.model_validate(
@@ -93,7 +97,7 @@ def format_pr_for_prompt(pr: Change) -> str:
 
 
 def run_changelog_entry_list_prompt(
-    prompt: Callable[[str, type[BaseModel]], BaseModel],
+    prompt: Prompt,
     group_label: str,
     group_prs: list[Change],
 ) -> ChangelogEntryList:
@@ -113,7 +117,7 @@ def _format_entries_for_prompt(entries: list[ChangelogEntry]) -> str:
 
 
 def run_cleanup_prompt(
-    prompt: Callable[[str, type[BaseModel]], BaseModel], changelog: ChangelogEntryList
+    prompt: Prompt, changelog: ChangelogEntryList
 ) -> ChangelogEntryList:
     return ChangelogEntryList.model_validate(
         prompt(

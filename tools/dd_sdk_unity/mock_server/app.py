@@ -9,7 +9,7 @@ import os
 from dataclasses import asdict, dataclass, is_dataclass
 from hashlib import sha1
 from socketserver import TCPServer
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict, cast, override
 from urllib.parse import urlparse
 
 import flask
@@ -141,6 +141,7 @@ def add_cors_headers(r: flask.Response) -> None:
 endpoints: list[GenericEndpoint] = []
 
 class DataClassJsonEncoder(json.JSONEncoder):
+    @override
     def default(self, o: Any) -> Any:
         if is_dataclass(o):
             return asdict(o)
@@ -316,6 +317,7 @@ def inspect_request(schema_name: str, endpoint_hash: str, request_hash: str) -> 
         return redirect(url_for('inspect'))
 
 class _MockServer(_serving.ThreadedWSGIServer):
+    @override
     def server_bind(self) -> None:
         # HTTPServer performs reverse DNS here, which can stall before listen() in CI.
         # Test URLs already use explicit addresses, so no hostname lookup is needed.
