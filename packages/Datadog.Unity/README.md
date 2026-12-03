@@ -89,8 +89,9 @@ The settings asset still controls build integration and symbol file output. If
 **Enable Datadog** is cleared in the settings asset, calling `DatadogSdk.Initialize`
 doesn't enable the SDK.
 
-Duplicate initialization calls log a warning and preserve the active SDK.
-Initialization errors are logged.
+If the SDK is already initialized or initializing, calling `DatadogSdk.Initialize`
+again logs a warning and the call is ignored. Initialization errors are logged to
+the Unity console.
 
 ## Contributing
 

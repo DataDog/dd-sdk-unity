@@ -210,11 +210,13 @@ namespace Datadog.Unity.Tests
         }
 
         [Test]
-        public void CallerCallbackFailureLeavesSdkInactive()
+        public void CallerCallbackFailureLogsToUnityAndLeavesSdkInactive()
         {
+            DatadogSdk.Instance.InternalLogger = new PassThroughInternalLogger();
+            LogAssert.Expect(LogType.Error, new Regex("Datadog SDK initialization failed: .*callback failed"));
+
             Initialize(_settings, _ => throw new InvalidOperationException("callback failed"));
 
-            _logger.Received(1).Log(DdLogLevel.Error, Arg.Is<string>(message => message.Contains("callback failed")));
             Assert.IsInstanceOf<DdNoOpLogger>(DatadogSdk.Instance.DefaultLogger);
             Assert.IsInstanceOf<DdNoOpRum>(DatadogSdk.Instance.Rum);
             _platform.DidNotReceive().Init(Arg.Any<DatadogConfigurationOptions>());
@@ -366,6 +368,7 @@ namespace Datadog.Unity.Tests
             Initialize(_settings);
             var logger = DatadogSdk.Instance.DefaultLogger;
             var called = false;
+            LogAssert.Expect(LogType.Warning, new Regex("Datadog SDK is already initialized or initializing"));
             DatadogSdk.Initialize(_ => called = true);
             Assert.IsFalse(called);
             Assert.AreSame(logger, DatadogSdk.Instance.DefaultLogger);
