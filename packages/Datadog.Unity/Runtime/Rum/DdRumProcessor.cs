@@ -82,6 +82,9 @@ namespace Datadog.Unity.Rum
 
         private void InjectTime(DateTime? time, Dictionary<string, object> attributes)
         {
+            // WebGL records event time with the browser clock in the JavaScript bridge;
+            // Browser SDK does not use _dd.timestamp to override event time.
+#if !UNITY_WEBGL
             if (time == null)
             {
                 return;
@@ -89,6 +92,7 @@ namespace Datadog.Unity.Rum
 
             var offset = new DateTimeOffset(time.Value);
             attributes[DdRumTimestampAttribute] = offset.ToUnixTimeMilliseconds();
+#endif
         }
 
         #region Messages

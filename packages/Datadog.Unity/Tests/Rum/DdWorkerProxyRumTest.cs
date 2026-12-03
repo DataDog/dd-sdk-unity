@@ -37,7 +37,7 @@ namespace Datadog.Unity.Rum.Tests
         }
 
         [Test]
-        public void StartViewForwardsPropertiesAddsTimeForPlatform()
+        public void StartViewForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -54,14 +54,13 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StartView("view_key", "Test View", Arg.Any<Dictionary<string, object>>());
             Assert.AreEqual(245, capturedAttributes["attribute_1"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void StopViewForwardsPropertiesAddsTimeForPlatform()
+        public void StopViewForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -78,15 +77,14 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StopView("view_key", Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual(245, capturedAttributes["attribute_1"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void AddUserActionForwardsPropertiesAddsTimeForPlatform()
+        public void AddUserActionForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -103,15 +101,14 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).AddAction(RumUserActionType.Tap, "First Button", Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void StartUserActionForwardsPropertiesAddsTimeForPlatform()
+        public void StartUserActionForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -128,15 +125,14 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StartAction(RumUserActionType.Scroll, "Scroll List", Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void StopUserActionForwardsPropertiesAddsTimeForPlatform()
+        public void StopUserActionForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -153,15 +149,14 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StopAction(RumUserActionType.Scroll, "Scroll List", Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void AddErrorForwardsPropertiesAddsTimeForPlatform()
+        public void AddErrorForwardsPropertiesToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -181,12 +176,11 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).AddError(Arg.Is<ErrorInfo>(e => e.Exception == exception), RumErrorSource.Custom, Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
             Assert.AreEqual(222, capturedAttributes["int_attribute_3"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
@@ -218,7 +212,7 @@ namespace Datadog.Unity.Rum.Tests
         }
 
         [Test]
-        public void StartResourceLoadingForwardsToPlatformAddsTime()
+        public void StartResourceLoadingForwardsToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -236,16 +230,15 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StartResource("fake_resource", RumHttpMethod.Head, "http://fake/resource", Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
             Assert.AreEqual(222, capturedAttributes["int_attribute_3"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void StopResourceLoadingForwardsToPlatformAddsTime()
+        public void StopResourceLoadingForwardsToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -263,16 +256,15 @@ namespace Datadog.Unity.Rum.Tests
             Thread.Sleep(10);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StopResource("fake_resource", RumResourceType.Css, 200, 123999, Arg.Any<Dictionary<string, object>>());
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
             Assert.AreEqual(222, capturedAttributes["int_attribute_3"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
-        public void StopResourceLoadingWithErrorForwardsToPlatformAddsTime()
+        public void StopResourceLoadingWithErrorForwardsToPlatform()
         {
             // Given
             var rum = new DdWorkerProxyRum(_worker, _mockDateProvider);
@@ -292,7 +284,6 @@ namespace Datadog.Unity.Rum.Tests
             rum.StopResourceWithError("fake_resource", exception.GetType().FullName, exception.Message, attributes);
 
             // Then
-            var dateOffset = new DateTimeOffset(date);
             _mockRum.Received(1).StopResourceWithError(
                 "fake_resource",
                 Arg.Is<ErrorInfo>(e => e.Type == exception.GetType().FullName && e.Message == exception.Message
@@ -301,7 +292,7 @@ namespace Datadog.Unity.Rum.Tests
             Assert.IsNotNull(capturedAttributes);
             Assert.AreEqual("my property", capturedAttributes["attribute_1"]);
             Assert.AreEqual(222, capturedAttributes["int_attribute_3"]);
-            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), capturedAttributes["_dd.timestamp"]);
+            AssertPlatformTimestamp(capturedAttributes, date);
         }
 
         [Test]
@@ -330,6 +321,16 @@ namespace Datadog.Unity.Rum.Tests
 
             // Then
             _mockRum.Received(1).StopSession();
+        }
+
+        private static void AssertPlatformTimestamp(Dictionary<string, object> attributes, DateTime date)
+        {
+#if UNITY_WEBGL
+            Assert.IsFalse(attributes.ContainsKey("_dd.timestamp"));
+#else
+            var dateOffset = new DateTimeOffset(date);
+            Assert.AreEqual(dateOffset.ToUnixTimeMilliseconds(), attributes["_dd.timestamp"]);
+#endif
         }
     }
 }

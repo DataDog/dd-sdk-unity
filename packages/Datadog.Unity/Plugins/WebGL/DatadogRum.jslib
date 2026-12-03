@@ -37,26 +37,11 @@ let ddRumLib = {
             }
         };
 
-        // Init internal helpers
-        this.extractEventTimestamp = (attributes) => {
-            return attributes['_dd.timestamp']
-        };
-
-        this.getEventRelativeTime = (timestampMs) => {
-            if (this._navigationStart === undefined) {
-                if (window.performance.timeOrigin) {
-                    this._navigationStart = window.performance.timeOrigin;
-
-                } else {
-                    this._navigationStart = window.performance.timing.navigationStart;
-                }
-            }
-
-            if (!this._navigationStart) {
-                return timestampMs;
-            }
-            return (timestampMs - this._navigationStart);
-        };
+        // Use the same clock sources as Browser SDK view tracking.
+        this.getEventClocks = () => ({
+            relative: performance.now(),
+            timeStamp: new Date().getTime(),
+        });
 
         let configStr = UTF8ToString(rawConfiguration);
         let config = JSON.parse(configStr);
@@ -88,8 +73,7 @@ let ddRumLib = {
         let attributesStr = UTF8ToString(rawAttributes);
         let attributes = JSON.parse(attributesStr) || {};
 
-        let timestampMs = this.extractEventTimestamp(attributes);
-        let eventTime = this.getEventRelativeTime(timestampMs);
+        let clocks = this.getEventClocks();
 
         let source = UTF8ToString(rawErrorSource);
         let message = UTF8ToString(rawErrorMessage);
@@ -102,9 +86,9 @@ let ddRumLib = {
         let fingerprint = attributes['_dd.error.fingerprint'];
 
         this.addEvent(
-            eventTime,
+            clocks.relative,
             {
-                date: timestampMs,
+                date: clocks.timeStamp,
                 type: 'error',
                 context: attributes,
                 error: {
@@ -125,8 +109,7 @@ let ddRumLib = {
         let attributesStr = UTF8ToString(rawAttributes);
         let attributes = JSON.parse(attributesStr) || {};
 
-        let timestampMs = this.extractEventTimestamp(attributes);
-        let eventTime = this.getEventRelativeTime(timestampMs);
+        let clocks = this.getEventClocks();
 
         let method = UTF8ToString(rawMethod);
         let url = UTF8ToString(rawUrl);
@@ -140,9 +123,9 @@ let ddRumLib = {
         let fingerprint = attributes['_dd.error.fingerprint'];
 
         this.addEvent(
-            eventTime,
+            clocks.relative,
             {
-                date: timestampMs,
+                date: clocks.timeStamp,
                 type: 'error',
                 context: attributes,
                 error: {
@@ -176,14 +159,13 @@ let ddRumLib = {
 
         let attributes = JSON.parse(attributesStr);
 
-        let timestampMs = this.extractEventTimestamp(attributes);
-        let eventTime = this.getEventRelativeTime(timestampMs);
+        let clocks = this.getEventClocks();
 
         this.addEvent(
-            eventTime,
+            clocks.relative,
             {
                 type: 'action',
-                date: timestampMs,
+                date: clocks.timeStamp,
                 context: attributes,
                 action: {
                     id,
