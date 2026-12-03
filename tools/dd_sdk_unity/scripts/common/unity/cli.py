@@ -148,6 +148,7 @@ class UnityCli:
             *self._command('human'), 'test', project_path,
             '--editor-version', str(version),
             '--mode', platform,
+            '--report-format', 'junit',
             '--output', results_path,
             *(['--filter', ';'.join(test_filters)] if test_filters else []),
             '--', '-logFile', log_path, *editor_args,

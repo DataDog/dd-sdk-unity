@@ -13,7 +13,6 @@ from junitparser.junitparser import JUnitXml, TestCase
 from dd_sdk_unity.scripts.common import TestMode, parse_test_filters
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.unity import UnityCli, resolve_unity_install
-from dd_sdk_unity.scripts.common.xslt import transform_nunit_to_junit
 
 __repo_root__ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 
@@ -50,11 +49,10 @@ def unit_test(version_prefix: str, project_path: str, platforms: list[TestMode],
         junit_abspath = os.path.abspath(out_junit_path_pattern % {'platform': platform.lower()})
         artifact_dir, junit_filename = os.path.split(junit_abspath)
         junit_filename_noext, _ = os.path.splitext(junit_filename)
-        nunit_abspath = os.path.join(artifact_dir, 'nunit-' + junit_filename)
         log_abspath = os.path.join(artifact_dir, junit_filename_noext + '.log')
 
         # Ensure that any stale artifacts from previous runs are cleaned up
-        for abspath in [junit_abspath, nunit_abspath, log_abspath]:
+        for abspath in [junit_abspath, log_abspath]:
             if os.path.isfile(abspath):
                 log.info(f'Deleting old artifact: {abspath}')
                 os.remove(abspath)
@@ -62,7 +60,7 @@ def unit_test(version_prefix: str, project_path: str, platforms: list[TestMode],
         log.info(f'Running {platform} unit tests for project {os.path.basename(project_path)} in Unity {unity_install.version}...')
         os.makedirs(artifact_dir, exist_ok=True)
         exitcode = unity_cli.run_tests(
-            unity_install.version, project_path, platform, nunit_abspath, log_abspath,
+            unity_install.version, project_path, platform, junit_abspath, log_abspath,
             '-testCategory', '!integration', test_filters=test_filters,
         )
         if exitcode == 0:
@@ -74,13 +72,10 @@ def unit_test(version_prefix: str, project_path: str, platforms: list[TestMode],
             return exitcode
 
         # Verify that fresh test results have been written to disk
-        if not os.path.isfile(nunit_abspath):
-            raise RuntimeError(f'Unity failed to write test results to {nunit_abspath}')
+        if not os.path.isfile(junit_abspath):
+            raise RuntimeError(f'Unity failed to write test results to {junit_abspath}')
 
-        # Convert the intermediate NUnit results file to JUnit format, and parse them
-        transform_nunit_to_junit(nunit_abspath, junit_abspath)
         log.info(f'JUnit results written to: {junit_abspath}')
-        os.remove(nunit_abspath)
         test_results = JUnitXml.fromfile(junit_abspath)
 
         # Summarize JUnit results in the console
