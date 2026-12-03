@@ -59,16 +59,25 @@ namespace Datadog.Unity.Editor
 
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssetIfDirty(settings);
-            using (var writer = new StreamWriter(new FileStream(scriptPath, FileMode.Create), new UTF8Encoding(false)))
+            var source = CreateSource(className);
+            var unchanged = File.Exists(scriptPath) && File.ReadAllText(scriptPath) == source;
+            if (!unchanged)
             {
-                writer.Write(CreateSource(className));
+                File.WriteAllText(scriptPath, source, new UTF8Encoding(false));
             }
 
             var pending = new PendingCreation { ScriptPath = scriptPath, SettingsGuid = settingsGuid };
             SessionState.SetString(PendingCreationKey, JsonUtility.ToJson(pending));
             try
             {
-                AssetDatabase.ImportAsset(scriptPath, ImportAssetOptions.ForceSynchronousImport);
+                if (unchanged && AssetDatabase.LoadAssetAtPath<MonoScript>(scriptPath)?.GetClass() != null)
+                {
+                    EditorApplication.delayCall += CompletePendingCreation;
+                }
+                else
+                {
+                    AssetDatabase.ImportAsset(scriptPath, ImportAssetOptions.ForceSynchronousImport);
+                }
             }
             catch
             {

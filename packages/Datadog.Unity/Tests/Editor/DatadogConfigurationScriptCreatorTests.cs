@@ -75,6 +75,26 @@ namespace Datadog.Unity.Editor.Tests
             Assert.AreEqual(SessionState.GetString(ConfigurationGuidKey, string.Empty), configurationGuid);
             Assert.AreEqual("Preserved configuration", reloadedSettings.ConfigurationScript.name);
             Assert.AreEqual(2, Directory.GetFiles(SettingsFolder, ClassName + "*.asset").Length);
+
+            var lastWriteTime = File.GetLastWriteTimeUtc(ScriptPath);
+            Selection.activeObject = null;
+            DatadogConfigurationScriptCreator.Create(reloadedSettings, ScriptPath);
+
+            deadline = EditorApplication.timeSinceStartup + 10;
+            while (DatadogConfigurationScriptCreator.HasPendingCreation && EditorApplication.timeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            Assert.IsFalse(DatadogConfigurationScriptCreator.HasPendingCreation);
+            Assert.AreEqual(lastWriteTime, File.GetLastWriteTimeUtc(ScriptPath));
+            VerifyCreatedAsset();
+            reloadedSettings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(SettingsPath);
+            configurationGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(reloadedSettings.ConfigurationScript));
+            Assert.AreEqual(SessionState.GetString(ConfigurationGuidKey, string.Empty), configurationGuid);
+            Assert.AreSame(reloadedSettings.ConfigurationScript, Selection.activeObject);
+            Assert.AreEqual("Preserved configuration", reloadedSettings.ConfigurationScript.name);
+            Assert.AreEqual(2, Directory.GetFiles(SettingsFolder, ClassName + "*.asset").Length);
         }
 
         private static void VerifyCreatedAsset()
