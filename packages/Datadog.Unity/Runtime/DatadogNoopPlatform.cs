@@ -8,18 +8,14 @@ using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
 using Datadog.Unity.Worker;
-using UnityEngine;
 
 namespace Datadog.Unity
 {
     internal class DatadogNoOpPlatform : IDatadogPlatform
     {
-        public DatadogNoOpPlatform()
+        public DatadogWorker CreateWorker(IInternalLogger logger)
         {
-            if (Application.isEditor)
-            {
-                Debug.LogWarning("Datadog SDK is running in Editor mode. No data will be sent to Datadog.");
-            }
+            return new NoOpWorker();
         }
 
         public void SetVerbosity(CoreLoggerLevel logLevel)
@@ -29,11 +25,6 @@ namespace Datadog.Unity
         public IRumContextProvider CreateRumContextProvider()
         {
             return NoOpRumContextProvider.Instance;
-        }
-
-        public DatadogWorker CreateWorker(IInternalLogger logger)
-        {
-            return new NoOpWorker();
         }
 
         public DdLogger CreateLogger(DatadogLoggingOptions options, DatadogWorker worker)

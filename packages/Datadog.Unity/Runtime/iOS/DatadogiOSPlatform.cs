@@ -23,24 +23,9 @@ namespace Datadog.Unity.iOS
     internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var platform = new DatadogiOSPlatform();
-                try
-                {
-                    platform.Init(options);
-                }
-                catch (Exception error)
-                {
-                    Debug.LogError(error.Message);
-                    return;
-                }
-
-                DatadogSdk.InitWithPlatform(platform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogiOSPlatform());
         }
     }
 
@@ -76,7 +61,7 @@ namespace Datadog.Unity.iOS
             var configuration = new InitializationOptions
             {
                 ClientToken = options.ClientToken ?? string.Empty,
-                Env = string.IsNullOrEmpty(options.Env) ? "prod" : options.Env,
+                Env = options.Env,
                 ServiceName = options.ServiceName,
                 Site = options.Site,
                 SdkVerbosity = options.SdkVerbosity,

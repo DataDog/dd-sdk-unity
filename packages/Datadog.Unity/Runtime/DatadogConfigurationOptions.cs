@@ -1,13 +1,10 @@
-﻿// Unless explicitly stated otherwise all files in this repository are licensed under the Apache License Version 2.0.
+// Unless explicitly stated otherwise all files in this repository are licensed under the Apache License Version 2.0.
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2023-Present Datadog, Inc.
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Datadog.Unity
 {
@@ -273,28 +270,32 @@ namespace Datadog.Unity
 #pragma warning disable SA1401
 
         // Base Config
-        public bool Enabled;
+        public bool Enabled = true;
+        /// <summary>Whether the SDK initializes automatically when the player starts.</summary>
+        public bool AutomaticallyInitialize = true;
+        /// <summary>Runs synchronously before the callback supplied to <c>DatadogSdk.Initialize</c>.</summary>
+        public DatadogOptionsConfiguration ConfigurationScript;
         public CoreLoggerLevel SdkVerbosity = CoreLoggerLevel.Warn;
         public bool OutputSymbols;
         public bool PerformNativeStackMapping = true;
-        public string ClientToken;
+        public string ClientToken = string.Empty;
         public DatadogSite Site;
-        public string Env;
-        public string ServiceName;
-        public string CustomEndpoint;
-        public BatchSize BatchSize;
-        public UploadFrequency UploadFrequency;
+        public string Env = string.Empty;
+        public string ServiceName = string.Empty;
+        public string CustomEndpoint = string.Empty;
+        public BatchSize BatchSize = BatchSize.Medium;
+        public UploadFrequency UploadFrequency = UploadFrequency.Average;
         public BatchProcessingLevel BatchProcessingLevel = BatchProcessingLevel.Medium;
         public bool CrashReportingEnabled = true;
 
         // Logging
         public bool ForwardUnityLogs;
-        public LogType RemoteLogThreshold;
+        public LogType RemoteLogThreshold = LogType.Log;
 
         // RUM
         public bool RumEnabled;
-        public string RumApplicationId;
-        public bool AutomaticSceneTracking;
+        public string RumApplicationId = string.Empty;
+        public bool AutomaticSceneTracking = true;
         public VitalsUpdateFrequency VitalsUpdateFrequency = VitalsUpdateFrequency.Average;
         public float SessionSampleRate = 100.0f;
         public float TraceSampleRate = 100.0f;
@@ -311,13 +312,48 @@ namespace Datadog.Unity
         public bool IncludeDefaultHeaders = false;
 
         // Advanced
-        public float TelemetrySampleRate;
+        public float TelemetrySampleRate = 20.0f;
 
         private const string _DefaultDatadogSettingsFileName = "DatadogSettings";
 
         public static DatadogConfigurationOptions Load()
         {
             return Resources.Load<DatadogConfigurationOptions>(_DefaultDatadogSettingsFileName);
+        }
+
+        internal static DatadogConfigurationOptions CreateRuntimeOptions(
+            Action<DatadogConfigurationOptions> configure = null)
+        {
+            return CreateRuntimeOptionsFromSettings(Load(), configure);
+        }
+
+        internal static DatadogConfigurationOptions CreateRuntimeOptionsFromSettings(
+            DatadogConfigurationOptions settings, Action<DatadogConfigurationOptions> configure = null)
+        {
+            var options = settings != null
+                ? UnityEngine.Object.Instantiate(settings)
+                : CreateInstance<DatadogConfigurationOptions>();
+            try
+            {
+                options.hideFlags = HideFlags.HideAndDontSave;
+                options.ApplyConfiguration(configure);
+                return options;
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(options);
+                throw;
+            }
+        }
+
+        private void ApplyConfiguration(Action<DatadogConfigurationOptions> configure)
+        {
+            var outputSymbols = OutputSymbols;
+            var enabled = Enabled;
+            ConfigurationScript?.Configure(this);
+            configure?.Invoke(this);
+            OutputSymbols = outputSymbols;
+            Enabled &= enabled;
         }
     }
 }

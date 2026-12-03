@@ -43,7 +43,7 @@ namespace Datadog.Unity.Editor.iOS
                 var frameworkTarget = pbxProject.GetUnityFrameworkTargetGuid();
 
                 RemoveLegacyInitialization(pbxProject, pathToProject);
-                var datadogOptions = DatadogConfigurationOptionsExtensions.GetOrCreate();
+                var datadogOptions = DatadogSettingsAssetUtility.GetOrCreate();
                 var swiftVersion = pbxProject.GetBuildPropertyForAnyConfig(mainTarget, "SWIFT_VERSION");
                 if (string.IsNullOrEmpty(swiftVersion))
                 {

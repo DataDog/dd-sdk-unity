@@ -34,6 +34,52 @@ openupm add com.datadoghq.unity
 
 For further instructions on how to set up the Datadog SDK, refer to the [RUM Unity Monitoring Setup documentation](https://docs.datadoghq.com/real_user_monitoring/mobile_and_tv_monitoring/setup/unity/).
 
+## Runtime configuration
+
+The SDK initializes automatically by default. To customize settings synchronously,
+click **New** beside **Configuration Script** in **Project Settings > Datadog**.
+Choose a name and runtime scripts folder. Unity compiles the generated subclass,
+then the SDK creates an asset beside it and assigns it automatically. Edit its
+`Configure` method to set runtime options.
+
+```csharp
+using Datadog.Unity;
+
+public class GameDatadogConfiguration : DatadogOptionsConfiguration
+{
+    public override void Configure(DatadogConfigurationOptions options)
+    {
+        options.Site = DatadogSite.Ap1;
+        options.Env = "production";
+    }
+}
+```
+
+To control initialization timing, leave **Enable Datadog** selected and disable
+**Automatically Initialize**. Complete asynchronous configuration work, then call
+`DatadogSdk.Initialize` on the Unity main thread, from `AfterAssembliesLoaded` or later:
+
+```csharp
+DatadogSdk.Initialize(options =>
+{
+    options.Site = DatadogSite.Ap1;
+    options.Env = "production";
+});
+```
+
+Initialization copies the settings asset, runs its configuration script, and then
+runs the supplied callback. The callback takes precedence. Changes affect the
+runtime copy, including host and header lists; they do not modify the asset.
+Callbacks must complete synchronously. Without an asset, manual initialization
+uses SDK defaults; supply a client token and, if enabling RUM, an application ID.
+
+Build integration and symbol output remain controlled by the settings asset.
+A disabled settings asset keeps the integration disabled. Activity before
+initialization is not monitored.
+
+Duplicate initialization calls log a warning and preserve the active SDK.
+Initialization errors are logged.
+
 ## Contributing
 
 Pull requests are welcome. First, open an issue to discuss what you would like to change.
