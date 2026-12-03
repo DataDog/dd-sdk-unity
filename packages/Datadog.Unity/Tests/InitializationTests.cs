@@ -13,6 +13,7 @@ using Datadog.Unity.Worker;
 using NSubstitute;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
 namespace Datadog.Unity.Tests
@@ -146,6 +147,27 @@ namespace Datadog.Unity.Tests
             Assert.AreEqual(UploadFrequency.Average, _initializedOptions.UploadFrequency);
             Assert.AreEqual(20, _initializedOptions.TelemetrySampleRate);
             Assert.IsFalse(_initializedOptions.RumEnabled);
+        }
+
+        [TestCase(false, 0)]
+        [TestCase(true, 1)]
+        public void InitializationHonorsAutomaticTrackingForAlreadyLoadedScene(bool automaticSceneTracking, int expectedViews)
+        {
+            var scene = SceneManager.GetActiveScene();
+            Assert.IsTrue(scene.IsValid());
+            Assert.IsTrue(scene.isLoaded);
+            _settings.AutomaticallyInitialize = false;
+            _settings.RumEnabled = true;
+            _settings.RumApplicationId = "application";
+            _settings.AutomaticSceneTracking = automaticSceneTracking;
+            var rum = Substitute.For<IDdRumInternal>();
+            _platform.InitRum(Arg.Any<DatadogConfigurationOptions>()).Returns(rum);
+
+            Initialize(_settings);
+
+            rum.Received(expectedViews).StartView(scene.path, scene.name,
+                Arg.Is<Dictionary<string, object>>(attributes =>
+                    (bool)attributes["is_loaded"] && (bool)attributes["is_sub_scene"] == scene.isSubScene));
         }
 
         [TestCase(false)]

@@ -425,6 +425,11 @@ namespace Datadog.Unity
             if (options.AutomaticSceneTracking)
             {
                 SceneManager.activeSceneChanged += SceneManagerOnActiveSceneChanged;
+                var scene = SceneManager.GetActiveScene();
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManagerOnActiveSceneChanged(default(Scene), scene);
+                }
             }
         }
 
