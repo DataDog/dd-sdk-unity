@@ -1,12 +1,24 @@
-lint-and-test:
+lint:
   stage: unit-test
   image: "$MAC_IMAGE"
-  tags:
-    - macos:tart
+  tags: ["macos:tart"]
   script:
     - !reference [.shared, init-scripts]
+    - npm --prefix tools/jslib ci --ignore-scripts
+    - npm --prefix tools/jslib run lint
     - ruff check
     - ty check
+
+tool-tests:
+  stage: unit-test
+  image: "$LINUX_IMAGE"
+  tags: ["arch:amd64"]
+  rules:
+    - changes:
+        - tools/dd_sdk_unity/**/*
+        - pyproject.toml
+  script:
+    - !reference [.shared, init-scripts]
     - pytest --junitxml=pytest-results.xml
   artifacts:
     when: always

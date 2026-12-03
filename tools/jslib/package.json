@@ -1,0 +1,13 @@
+{
+  "name": "dd-sdk-unity-tools",
+  "private": true,
+  "scripts": {
+    "lint": "cd ../.. && eslint --config tools/jslib/eslint.config.mjs \"packages/Datadog.Unity/**/*.jslib\" --max-warnings 0"
+  },
+  "devDependencies": {
+    "eslint": "10.16.0"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

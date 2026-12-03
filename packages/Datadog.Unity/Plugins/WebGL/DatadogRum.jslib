@@ -22,7 +22,7 @@ let ddRumLib = {
     },
 
     DDRum_SetUserProperties: function(properties) {
-        let jsProperties = JSON.parse(UTF8ToString(properties)) ?? {};
+        let jsProperties = JSON.parse(UTF8ToString(properties)) || {};
         for (var key in jsProperties) {
             DD_RUM.setUserProperty(key, jsProperties[key]);
         }
@@ -86,7 +86,7 @@ let ddRumLib = {
     DDRum_AddError: function(rawErrorKind, rawErrorMessage, rawErrorStackTrace, rawErrorSource, rawAttributes) {
         let id = crypto.randomUUID();
         let attributesStr = UTF8ToString(rawAttributes);
-        let attributes = JSON.parse(attributesStr) ?? {};
+        let attributes = JSON.parse(attributesStr) || {};
 
         let timestampMs = this.extractEventTimestamp(attributes);
         let eventTime = this.getEventRelativeTime(timestampMs);
@@ -123,7 +123,7 @@ let ddRumLib = {
     DDRum_AddResourceError: function(rawMethod, rawUrl, rawErrorKind, rawErrorMessage, rawErrorStackTrace, rawAttributes) {
         let id = crypto.randomUUID();
         let attributesStr = UTF8ToString(rawAttributes);
-        let attributes = JSON.parse(attributesStr) ?? {};
+        let attributes = JSON.parse(attributesStr) || {};
 
         let timestampMs = this.extractEventTimestamp(attributes);
         let eventTime = this.getEventRelativeTime(timestampMs);
@@ -234,7 +234,7 @@ let ddRumLib = {
         let httpMethod = UTF8ToString(rawHttpMethod);
         let url = UTF8ToString(rawUrl);
         let attributesStr = UTF8ToString(rawAttributes);
-        let attributes = JSON.parse(attributesStr) ?? {};
+        let attributes = JSON.parse(attributesStr) || {};
 
         DD_RUM.startResource(
             url,
@@ -263,7 +263,7 @@ let ddRumLib = {
     DDRum_StartView: function(rawViewName, rawAttributes) {
         let viewName = UTF8ToString(rawViewName);
         let attributesStr = UTF8ToString(rawAttributes);
-        let jsAttributes = JSON.parse(attributesStr) ?? {};
+        let jsAttributes = JSON.parse(attributesStr) || {};
 
         DD_RUM.startView({
             name: viewName,
