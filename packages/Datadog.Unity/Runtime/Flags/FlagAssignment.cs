@@ -76,7 +76,7 @@ namespace Datadog.Unity.Flags
 
             try
             {
-                value = VariationValue.ToObject<T>();
+                value = DatadogJson.ToObject<T>(VariationValue);
                 return true;
             }
             catch (Exception e)

@@ -166,7 +166,7 @@ namespace Datadog.Unity.Flags
                     },
                 },
             };
-            return JsonConvert.SerializeObject(dto);
+            return DatadogJson.Serialize(dto);
         }
 
         /// <summary>
@@ -227,7 +227,7 @@ namespace Datadog.Unity.Flags
             AssignmentsResponseDto response;
             try
             {
-                response = JsonConvert.DeserializeObject<AssignmentsResponseDto>(json);
+                response = DatadogJson.Deserialize<AssignmentsResponseDto>(json);
             }
             catch
             {

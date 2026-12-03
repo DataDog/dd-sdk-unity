@@ -9,7 +9,6 @@ using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
 using Datadog.Unity.Worker;
-using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -142,7 +141,7 @@ namespace Datadog.Unity.WebGL
                 }
             }
 
-            var jsonString = JsonConvert.SerializeObject(jsonUserInfo);
+            var jsonString = DatadogJson.Serialize(jsonUserInfo);
             _logs?.SetUserInfo(jsonString);
             _rum?.SetUserInfo(jsonString);
         }
@@ -161,7 +160,7 @@ namespace Datadog.Unity.WebGL
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(extraInfo);
+            var jsonAttributes = DatadogJson.Serialize(extraInfo);
             _logs?.AddUserExtraInfo(jsonAttributes);
             _rum?.AddUserExtraInfo(jsonAttributes);
         }

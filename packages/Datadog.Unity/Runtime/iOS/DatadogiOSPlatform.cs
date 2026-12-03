@@ -11,7 +11,6 @@ using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
 using Datadog.Unity.Worker;
-using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -67,7 +66,7 @@ namespace Datadog.Unity.iOS
 
         public void SetUserInfo(string id, string name, string email, Dictionary<string, object> extraInfo)
         {
-            var jsonAttributes = extraInfo != null ? JsonConvert.SerializeObject(extraInfo) : null;
+            var jsonAttributes = extraInfo != null ? DatadogJson.Serialize(extraInfo) : null;
             Datadog_SetUserInfo(id, name, email, jsonAttributes);
         }
 
@@ -84,7 +83,7 @@ namespace Datadog.Unity.iOS
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(extraInfo);
+            var jsonAttributes = DatadogJson.Serialize(extraInfo);
             Datadog_AddUserExtraInfo(jsonAttributes);
         }
 
@@ -107,7 +106,7 @@ namespace Datadog.Unity.iOS
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
             Datadog_AddLogsAttributes(jsonAttributes);
         }
 
@@ -134,7 +133,7 @@ namespace Datadog.Unity.iOS
 
         public void SendDebugTelemetry(string message, IDictionary<string, object> attributes)
         {
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
             Datadog_SendDebugTelemetryWithAttributes(message, jsonAttributes);
         }
 

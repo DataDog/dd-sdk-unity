@@ -5,8 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace Datadog.Unity.iOS
@@ -25,7 +25,7 @@ namespace Datadog.Unity.iOS
 
         internal static DatadogiOSLogger Create(DatadogiOSPlatform platform, DatadogLoggingOptions options)
         {
-            var jsonOptions = JsonConvert.SerializeObject(options);
+            var jsonOptions = DatadogJson.Serialize(options);
             var loggerId = DatadogLoggingBridge.DatadogLogging_CreateLogger(jsonOptions);
             if (loggerId != null)
             {
@@ -55,12 +55,10 @@ namespace Datadog.Unity.iOS
                     attributes[DatadogSdk.ConfigKeys.ErrorSourceType] = "ios+il2cpp";
                 }
 
-                jsonError = JsonConvert.SerializeObject(errorInfo);
+                jsonError = DatadogJson.Serialize(errorInfo);
             }
 
-            // To serialize a non-object, we need to use JsonConvert, which isn't as optimized but supports
-            // Dictionaries, where JsonUtility does not.
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
 
             DatadogLoggingBridge.DatadogLogging_Log(_loggerId, (int)level, message, jsonAttributes, jsonError);
         }
@@ -86,7 +84,7 @@ namespace Datadog.Unity.iOS
             {
                 { key, value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonArg);
+            var jsonString = DatadogJson.Serialize(jsonArg);
             DatadogLoggingBridge.DatadogLogging_AddAttribute(_loggerId, jsonString);
         }
 
