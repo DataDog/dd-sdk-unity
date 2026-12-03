@@ -22,12 +22,9 @@ package-ios:
   script:
     - !reference [.shared, init-scripts]
     - !reference [.shared, install-unity]
-    - export DEMO_CLIENT_TOKEN=$(vault kv get -field=value kv/aws/arn:aws:iam::486234852809:role/ci-dd-sdk-unity/demo_client_token)
-    - export DEMO_APPLICATION_ID=$(vault kv get -field=value kv/aws/arn:aws:iam::486234852809:role/ci-dd-sdk-unity/demo_application_id)
-    - cd $CI_PROJECT_DIR/tools/dd_sdk_unity/scripts
-    - ./setup_demo_signing.sh
-    - cd $CI_PROJECT_DIR
-    - dd-unity-build-demo --platform ios --client-token $DEMO_CLIENT_TOKEN --application-id $DEMO_APPLICATION_ID
+    - !reference [.shared, demo-config]
+    - !reference [.shared, ios-signing]
+    - dd-unity-build-demo --platform ios --client-token "${DEMO_CLIENT_TOKEN:-}" --application-id "${DEMO_APPLICATION_ID:-}"
   artifacts:
     when: on_success
     expire_in: "30 days"
@@ -49,9 +46,8 @@ package-android:
   script:
     - !reference [.shared, init-scripts]
     - !reference [.shared, install-unity]
-    - export DEMO_CLIENT_TOKEN=$(vault kv get -field=value kv/aws/arn:aws:iam::486234852809:role/ci-dd-sdk-unity/demo_client_token)
-    - export DEMO_APPLICATION_ID=$(vault kv get -field=value kv/aws/arn:aws:iam::486234852809:role/ci-dd-sdk-unity/demo_application_id)
-    - dd-unity-build-demo --platform android --client-token $DEMO_CLIENT_TOKEN --application-id $DEMO_APPLICATION_ID
+    - !reference [.shared, demo-config]
+    - dd-unity-build-demo --platform android --client-token "${DEMO_CLIENT_TOKEN:-}" --application-id "${DEMO_APPLICATION_ID:-}"
   artifacts:
     when: on_success
     expire_in: "30 days"

@@ -9,10 +9,12 @@ import argparse
 import os
 import plistlib
 import shutil
+from pathlib import Path
 
 from dd_sdk_unity.dependencies import native_assets
 from dd_sdk_unity.scripts.common import TargetPlatform
 from dd_sdk_unity.scripts.common.apple import run_xcodebuild
+from dd_sdk_unity.scripts.common.apple.signing import setup_demo_signing
 from dd_sdk_unity.scripts.common.ddconfig import DatadogRuntimeConfig, modified_datadog_settings
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.unity import UnityCli, resolve_unity_install
@@ -86,6 +88,29 @@ def build_demo(unity_version_prefix: str, project_root: str, platform: TargetPla
         if os.path.isdir(ios_export_dir):
             log.info(f'Removing existing export directory: {ios_export_dir}')
             shutil.rmtree(ios_export_dir)
+
+        if not all(os.environ.get(name) for name in ('CERT_BASE64', 'PROFILE_BASE64', 'KEY_SECRET')):
+            log.info('Signing configuration unavailable; building an unsigned device app.')
+            run_xcodebuild(ios_build_dir, [
+                '-derivedDataPath', './build',
+                '-project', 'Unity-iPhone.xcodeproj',
+                '-scheme', 'Unity-iPhone',
+                '-configuration', 'Release',
+                '-sdk', 'iphoneos',
+                '-destination', 'generic/platform=iOS',
+                'CODE_SIGNING_ALLOWED=NO',
+                'build',
+            ])
+            apps = list((Path(ios_derived_data_dir) / 'Build/Products/Release-iphoneos').glob('*.app'))
+            if len(apps) != 1:
+                raise RuntimeError(f'Expected one unsigned device app, found {len(apps)}')
+            app_path = Path(ios_export_dir) / apps[0].name
+            shutil.copytree(apps[0], app_path, symlinks=True)
+            log.info(f'Unsigned device app (requires signing before installation): {app_path}')
+            return 0
+
+        setup_demo_signing(os.environ['CERT_BASE64'], os.environ['PROFILE_BASE64'],
+                           os.environ['KEY_SECRET'])
 
         export_options_path = os.path.join(project_root, 'exportOptions.plist')
         with open(export_options_path, 'rb') as fp:
