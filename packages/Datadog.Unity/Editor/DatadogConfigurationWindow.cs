@@ -55,7 +55,7 @@ namespace Datadog.Unity.Editor
                 _automaticallyInitialize.boolValue ? 0 : 1, InitializationChoices) == 0;
             EditorGUILayout.BeginHorizontal();
             EditorGUILayout.PropertyField(_configurationScript,
-                new GUIContent("Configuration Script", "An optional configuration asset invoked before SDK initialization."));
+                new GUIContent("Configuration Asset", "An optional asset whose Configure method runs before SDK initialization."));
             bool createConfiguration;
             using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isUpdating ||
                        DatadogConfigurationScriptCreator.HasPendingCreation))

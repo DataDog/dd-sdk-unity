@@ -19,9 +19,15 @@ namespace Datadog.Unity.Editor
 
         internal static void ShowCreateDialog(DatadogConfigurationOptions settings)
         {
+            const string scriptsFolder = "Assets/Scripts";
+            if (!AssetDatabase.IsValidFolder(scriptsFolder))
+            {
+                AssetDatabase.CreateFolder("Assets", "Scripts");
+            }
+
             var path = EditorUtility.SaveFilePanelInProject(
                 "Create Datadog configuration", "GameDatadogConfiguration", "cs",
-                "Choose a C# class name and a runtime scripts folder. The asset will be created beside the script.");
+                "Choose a C# class name and a runtime scripts folder. The asset will be created beside Datadog settings.", scriptsFolder);
             if (string.IsNullOrEmpty(path))
             {
                 return;
@@ -53,7 +59,7 @@ namespace Datadog.Unity.Editor
 
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssetIfDirty(settings);
-            using (var writer = new StreamWriter(new FileStream(scriptPath, FileMode.CreateNew), new UTF8Encoding(false)))
+            using (var writer = new StreamWriter(new FileStream(scriptPath, FileMode.Create), new UTF8Encoding(false)))
             {
                 writer.Write(CreateSource(className));
             }
@@ -97,7 +103,8 @@ namespace Datadog.Unity.Editor
             SessionState.EraseString(PendingCreationKey);
             try
             {
-                var settings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(AssetDatabase.GUIDToAssetPath(pending.SettingsGuid));
+                var settingsPath = AssetDatabase.GUIDToAssetPath(pending.SettingsGuid);
+                var settings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(settingsPath);
                 var script = AssetDatabase.LoadAssetAtPath<MonoScript>(pending.ScriptPath);
                 var type = script != null ? script.GetClass() : null;
                 if (settings == null || type == null || type.IsAbstract || !typeof(DatadogOptionsConfiguration).IsAssignableFrom(type))
@@ -105,9 +112,20 @@ namespace Datadog.Unity.Editor
                     throw new InvalidOperationException("The generated configuration script or its Datadog settings asset could not be loaded.");
                 }
 
-                var assetPath = AssetDatabase.GenerateUniqueAssetPath(Path.ChangeExtension(pending.ScriptPath, ".asset"));
-                var configuration = (DatadogOptionsConfiguration)ScriptableObject.CreateInstance(type);
-                AssetDatabase.CreateAsset(configuration, assetPath);
+                var assetPath = Path.Combine(Path.GetDirectoryName(settingsPath), type.Name + ".asset").Replace('\\', '/');
+                var configuration = settings.ConfigurationScript;
+                if (configuration == null || configuration.GetType() != type)
+                {
+                    configuration = AssetDatabase.LoadAssetAtPath<DatadogOptionsConfiguration>(assetPath);
+                }
+
+                if (configuration == null || configuration.GetType() != type)
+                {
+                    assetPath = AssetDatabase.GenerateUniqueAssetPath(assetPath);
+                    configuration = (DatadogOptionsConfiguration)ScriptableObject.CreateInstance(type);
+                    AssetDatabase.CreateAsset(configuration, assetPath);
+                }
+
                 Undo.RecordObject(settings, "Assign Datadog configuration");
                 settings.ConfigurationScript = configuration;
                 EditorUtility.SetDirty(settings);

@@ -14,18 +14,23 @@ namespace Datadog.Unity.Editor.Tests
     public class DatadogConfigurationScriptCreatorTests
     {
         private const string Folder = "Assets/DatadogConfigurationScriptCreatorTests";
+        private const string ScriptsFolder = Folder + "/Scripts";
+        private const string SettingsFolder = Folder + "/Resources";
         private const string ClassName = "GeneratedDatadogConfigurationForEditorTest";
-        private const string ScriptPath = Folder + "/" + ClassName + ".cs";
-        private const string SettingsPath = Folder + "/DatadogSettings.asset";
-        private const string ReservedAssetPath = Folder + "/" + ClassName + ".asset";
+        private const string ScriptPath = ScriptsFolder + "/" + ClassName + ".cs";
+        private const string SettingsPath = SettingsFolder + "/DatadogSettings.asset";
+        private const string ReservedAssetPath = SettingsFolder + "/" + ClassName + ".asset";
         private const string OwnsFolderKey = "Datadog.ConfigurationScriptCreatorTests.OwnsFolder";
+        private const string ConfigurationGuidKey = "Datadog.ConfigurationScriptCreatorTests.ConfigurationGuid";
 
         [UnityTest]
-        public IEnumerator CreatesCompilesAndAssignsAssetWithoutOverwritingExistingFiles()
+        public IEnumerator CreatesCompilesAndAssignsAssetAndReplacesExistingScript()
         {
             Assert.IsFalse(Directory.Exists(Folder), "The temporary test folder must not already exist.");
             AssetDatabase.CreateFolder("Assets", Path.GetFileName(Folder));
             SessionState.SetBool(OwnsFolderKey, true);
+            AssetDatabase.CreateFolder(Folder, "Scripts");
+            AssetDatabase.CreateFolder(Folder, "Resources");
             var settings = DatadogSettingsAssetUtility.GetOrCreate(SettingsPath);
             var reserved = ScriptableObject.CreateInstance<DatadogConfigurationOptions>();
             reserved.Env = "preserve-existing-asset";
@@ -43,6 +48,33 @@ namespace Datadog.Unity.Editor.Tests
 
             Assert.IsFalse(DatadogConfigurationScriptCreator.HasPendingCreation);
             VerifyCreatedAsset();
+
+            var source = File.ReadAllText(ScriptPath);
+            var scriptGuid = AssetDatabase.AssetPathToGUID(ScriptPath);
+            var reloadedSettings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(SettingsPath);
+            SessionState.SetString(ConfigurationGuidKey, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(reloadedSettings.ConfigurationScript)));
+            reloadedSettings.ConfigurationScript.name = "Preserved configuration";
+            EditorUtility.SetDirty(reloadedSettings.ConfigurationScript);
+            AssetDatabase.SaveAssetIfDirty(reloadedSettings.ConfigurationScript);
+            File.AppendAllText(ScriptPath, "\n// Replace this content.\n");
+            DatadogConfigurationScriptCreator.Create(reloadedSettings, ScriptPath);
+            Assert.AreEqual(source, File.ReadAllText(ScriptPath));
+            Assert.AreEqual(scriptGuid, AssetDatabase.AssetPathToGUID(ScriptPath));
+            yield return new RecompileScripts();
+
+            deadline = EditorApplication.timeSinceStartup + 10;
+            while (DatadogConfigurationScriptCreator.HasPendingCreation && EditorApplication.timeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+
+            Assert.IsFalse(DatadogConfigurationScriptCreator.HasPendingCreation);
+            VerifyCreatedAsset();
+            reloadedSettings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(SettingsPath);
+            var configurationGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(reloadedSettings.ConfigurationScript));
+            Assert.AreEqual(SessionState.GetString(ConfigurationGuidKey, string.Empty), configurationGuid);
+            Assert.AreEqual("Preserved configuration", reloadedSettings.ConfigurationScript.name);
+            Assert.AreEqual(2, Directory.GetFiles(SettingsFolder, ClassName + "*.asset").Length);
         }
 
         private static void VerifyCreatedAsset()
@@ -52,18 +84,14 @@ namespace Datadog.Unity.Editor.Tests
             Assert.IsNotNull(reloadedSettings.ConfigurationScript);
             Assert.AreEqual(ClassName, reloadedSettings.ConfigurationScript.GetType().Name);
             var assignedAssetPath = AssetDatabase.GetAssetPath(reloadedSettings.ConfigurationScript);
-            Assert.AreEqual(Folder, Path.GetDirectoryName(assignedAssetPath));
+            Assert.AreEqual(SettingsFolder, Path.GetDirectoryName(assignedAssetPath));
+            Assert.IsFalse(File.Exists(Path.ChangeExtension(ScriptPath, ".asset")));
             Assert.AreNotEqual(ReservedAssetPath, assignedAssetPath);
             Assert.AreEqual("preserve-existing-asset", AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(ReservedAssetPath).Env);
 
             Resources.UnloadAsset(reloadedSettings);
             reloadedSettings = AssetDatabase.LoadAssetAtPath<DatadogConfigurationOptions>(SettingsPath);
             Assert.AreEqual(assignedAssetPath, AssetDatabase.GetAssetPath(reloadedSettings.ConfigurationScript));
-
-            var source = File.ReadAllText(ScriptPath);
-            Assert.Throws<IOException>(() => DatadogConfigurationScriptCreator.Create(reloadedSettings, ScriptPath));
-            Assert.AreEqual(source, File.ReadAllText(ScriptPath));
-            Assert.IsFalse(DatadogConfigurationScriptCreator.HasPendingCreation);
         }
 
         [UnityTearDown]
@@ -76,6 +104,7 @@ namespace Datadog.Unity.Editor.Tests
 
             var compiledScript = AssetDatabase.LoadAssetAtPath<MonoScript>(ScriptPath) != null;
             SessionState.EraseBool(OwnsFolderKey);
+            SessionState.EraseString(ConfigurationGuidKey);
             SessionState.EraseString(DatadogConfigurationScriptCreator.PendingCreationKey);
             Selection.activeObject = null;
             AssetDatabase.DeleteAsset(Folder);

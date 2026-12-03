@@ -11,7 +11,9 @@ remains enabled for existing settings assets.
 SDK implementation types are now internal. Use `DatadogSdk`, `DdLogger`, and
 `IDdRum` for logging and RUM.
 
-`Datadog.Unity.Editor.DatadogConfigurationOptionsExtensions` has been removed.
+`Datadog.Unity.Editor.DatadogConfigurationOptionsExtensions` is removed. To set
+options at runtime, use a configuration script or `DatadogSdk.Initialize`. See
+[Runtime configuration](README.md#runtime-configuration).
 
 For feature flags, obtain an `IFlagsClient` through `DdFlags.Instance.CreateClient()`
 instead of referring to `FlagsClient`. Omit the client name parameter to use the
