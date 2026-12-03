@@ -7,7 +7,6 @@
 import json
 import os
 import re
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
@@ -26,6 +25,7 @@ from .changelog_prompts import (
     NATIVE_SDK_NOTES_PROMPT,
     ChangelogEntryList,
     PRGroup,
+    Prompt,
     run_changelog_entry_list_prompt,
     run_cleanup_prompt,
     run_grouped_prs_prompt,
@@ -133,7 +133,7 @@ class NativeNotes(BaseModel):
 def draft_notes(
     changes: tuple[Change, ...],
     native_notes: str,
-    prompt: Callable[[str, type[BaseModel]], BaseModel],
+    prompt: Prompt,
 ) -> tuple[str, tuple[PRGroup, ...]]:
     """Group PR titles, draft notes from each group's PR details, then clean up the entries."""
     significant_prs = [
@@ -170,7 +170,7 @@ def draft_notes(
     return notes, tuple(groups)
 
 
-def gateway_prompt(text: str, schema: type[BaseModel]) -> BaseModel:
+def gateway_prompt[T: BaseModel](text: str, schema: type[T]) -> T:
     token = os.environ.get("AI_GATEWAY_TOKEN")
     if not token:
         raise ValueError("AI_GATEWAY_TOKEN is required for release notes")
@@ -231,7 +231,7 @@ def base_native_versions(git: GitOperations, plan: Preparation) -> dict[str, str
 def native_release_notes(
     git: GitOperations,
     plan: Preparation,
-    prompt: Callable[[str, type[BaseModel]], BaseModel],
+    prompt: Prompt,
 ) -> str:
     """Link changed native versions and summarize upgrades relevant to Unity users."""
     log = get_default_logger()

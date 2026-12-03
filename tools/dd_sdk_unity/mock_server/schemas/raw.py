@@ -4,7 +4,7 @@
 
 import gzip
 import zlib
-from typing import TypedDict
+from typing import TypedDict, override
 
 from flask import Request
 
@@ -67,5 +67,6 @@ class RAWSchema(Schema):
         }
 
     @staticmethod
+    @override
     def matches(method: str, path: str) -> bool:
         return True

@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass
+from typing import override
 
 
 @dataclass
@@ -21,9 +22,11 @@ class UnityVersion:
     patch: int
     revision: str
 
+    @override
     def __str__(self) -> str:
         return f'{self.major:d}.{self.minor:d}.{self.patch:d}{self.revision}'
 
+    @override
     def __eq__(self, other: object) -> bool:
         if isinstance(other, str):
             return str(self) == other

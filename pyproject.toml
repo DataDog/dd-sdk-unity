@@ -58,3 +58,7 @@ notice-rgx = '''(?m)^# Unless explicitly stated otherwise, all files in this rep
 
 [tool.ruff.lint.isort]
 known-first-party = ["dd_sdk_unity"]
+
+[tool.ty.rules]
+missing-type-argument = "error"
+missing-override-decorator = "error"

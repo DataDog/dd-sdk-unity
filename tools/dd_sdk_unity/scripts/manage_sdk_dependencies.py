@@ -54,7 +54,7 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
-def _write_pin(path: Path, document: dict) -> None:
+def _write_pin(path: Path, document: dict[str, object]) -> None:
     with tempfile.NamedTemporaryFile(
         "w", dir=path.parent, delete=False, encoding="utf-8"
     ) as stream:
@@ -67,8 +67,8 @@ def _write_pin(path: Path, document: dict) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def _publish_upgrade(staged: Path, package: Path, pin: Path, document: dict) -> None:
-    destinations = [Path(artifact["destination"]) for artifact in document["artifacts"].values()]
+def _publish_upgrade(staged: Path, package: Path, pin: Path, document: SdkPin) -> None:
+    destinations = [Path(artifact.destination) for artifact in document.artifacts.values()]
     sidecars = {Path(f"{destination}.meta") for destination in destinations}
     paths = list(destinations)
     for meta in staged.rglob("*.meta"):
@@ -94,7 +94,7 @@ def _publish_upgrade(staged: Path, package: Path, pin: Path, document: dict) -> 
                 target.rename(backup)
             changed.append((target, backup))
             (staged / relative).rename(target)
-        _write_pin(pin, document)
+        _write_pin(pin, document.model_dump())
     except BaseException:
         for target, backup in reversed(changed):
             if target.is_dir() and not target.is_symlink():
@@ -163,7 +163,8 @@ def _upgrade(args: argparse.Namespace, log: Logger) -> None:
                 candidate["artifacts"][platform]["sha256"] = asset.sha256
             if not args.dry_run:
                 _publish_upgrade(
-                    package, native_assets.REPO_ROOT / native_assets.PACKAGE_PATH, path, candidate
+                    package, native_assets.REPO_ROOT / native_assets.PACKAGE_PATH,
+                    path, SdkPin.model_validate(candidate),
                 )
     if args.dry_run:
         log.info(f"--dry-run: would write {relative}:\n{json.dumps(candidate, indent=2)}")

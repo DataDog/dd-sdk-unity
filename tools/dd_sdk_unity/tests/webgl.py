@@ -9,6 +9,7 @@ from os import PathLike, fspath
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from typing import override
 
 from playwright.sync_api import Dialog, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
@@ -18,17 +19,20 @@ from dd_sdk_unity.scripts.common.xslt import collect_results
 
 
 class _PlayerRequestHandler(SimpleHTTPRequestHandler):
+    @override
     def guess_type(self, path: str | PathLike[str]) -> str:
         path = fspath(path)
         path = path.removesuffix('.gz')
         return super().guess_type(path)
 
+    @override
     def end_headers(self) -> None:
         if self.path.endswith('.gz'):
             self.send_header('Content-Encoding', 'gzip')
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()
 
+    @override
     def log_message(self, format: str, *args: object) -> None:
         # Browser diagnostics capture failed requests without logging every asset.
         pass

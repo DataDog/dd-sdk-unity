@@ -9,7 +9,7 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from saxonche import PySaxonProcessor  # type: ignore
+from saxonche import PySaxonProcessor  # ty: ignore[import-not-found]
 
 __nunit3_junit_xslt__ = os.path.join(os.path.dirname(__file__), 'nunit3-junit.xslt')
 

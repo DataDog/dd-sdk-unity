@@ -10,6 +10,8 @@ import shutil
 import subprocess
 from typing import Literal, TypedDict, overload
 
+from pydantic import TypeAdapter, ValidationError
+
 from dd_sdk_unity.scripts.common import TestMode
 from dd_sdk_unity.scripts.common.log import get_default_logger
 from dd_sdk_unity.scripts.common.shell import run_cmd_streaming
@@ -42,6 +44,10 @@ class _InstalledEditor(TypedDict):
 class _InstalledModule(TypedDict):
     id: str
     status: str
+
+
+_INSTALLED_EDITORS = TypeAdapter(list[_InstalledEditor])
+_INSTALLED_MODULES = TypeAdapter(list[_InstalledModule])
 
 
 class UnityCli:
@@ -181,7 +187,12 @@ class UnityCli:
         data = result.get('data')
         if not isinstance(data, dict) or not isinstance(data.get('items'), list):
             raise RuntimeError(f'Unexpected list from Unity CLI {command}: {output}')  # noqa: TRY004 -- Invalid CLI output, not a caller argument.
-        return data['items']
+        try:
+            if operation == 'editors':
+                return _INSTALLED_EDITORS.validate_python(data['items'], strict=True)
+            return _INSTALLED_MODULES.validate_python(data['items'], strict=True)
+        except ValidationError as error:
+            raise RuntimeError(f'Unexpected list from Unity CLI {command}: {output}') from error
 
     @staticmethod
     def _raise_for_exitcode(exitcode: int, command: str, details: str = '') -> None:

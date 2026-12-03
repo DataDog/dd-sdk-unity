@@ -32,6 +32,7 @@ from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
 import psutil
+from pydantic import TypeAdapter
 
 from dd_sdk_unity.scripts.common.inet_addr import get_reachable_inet_addr
 from dd_sdk_unity.scripts.common.log import init_logger
@@ -50,6 +51,9 @@ class _ProcessIdentity(TypedDict):
 
 class _ServerState(_ProcessIdentity):
     port: int
+
+
+_SERVER_STATE = TypeAdapter(_ServerState)
 
 
 def _server_endpoint(port: int) -> str:
@@ -129,7 +133,9 @@ class IntegrationTestEnvironment:
         self.endpoint: str | None = None
 
     def _read_state(self) -> _ServerState | None:
-        return json.loads(self.state_path.read_text()) if self.state_path.exists() else None
+        if not self.state_path.exists():
+            return None
+        return _SERVER_STATE.validate_json(self.state_path.read_text(), strict=True)
 
     def _write_state(self, state: _ServerState) -> None:
         temporary = self.state_path.with_suffix('.tmp')

@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 from functools import total_ordering
+from typing import override
 
 _NUMBER = r"(?:0|[1-9][0-9]*)"
 _PRERELEASE = rf"(?:{_NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -24,6 +25,7 @@ class VersionBump(Enum):
     MINOR = 2
     MAJOR = 3
 
+    @override
     def __str__(self) -> str:
         return {
             1: 'patch',
@@ -49,11 +51,13 @@ class Version:
     def core(self) -> str:
         return f'{self.major:d}.{self.minor:d}.{self.patch:d}'
 
+    @override
     def __str__(self) -> str:
         suffix = f"-{self.prerelease}" if self.prerelease else ""
         metadata = f"+{self.build}" if self.build else ""
         return f"{self.core}{suffix}{metadata}"
     
+    @override
     def __eq__(self, other: object) -> bool:
         if isinstance(other, str):
             return str(self) == other
