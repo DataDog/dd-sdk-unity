@@ -59,7 +59,8 @@ public class GameDatadogConfiguration : DatadogOptionsConfiguration
 }
 ```
 
-To control when the SDK initializes, keep **Enable Datadog** selected and clear
+To control when the SDK initializes, open **Project Settings > Datadog** to create
+the settings asset. Keep **Enable Datadog** selected and clear
 **Automatically Initialize**. The SDK doesn't capture activity that occurs before
 initialization. After any asynchronous configuration work finishes, call
 `DatadogSdk.Initialize` on the Unity main thread, during or after the
@@ -83,10 +84,6 @@ DatadogSdk.Initialize(options =>
 Changes apply only to the runtime copy, including host and header lists. The
 settings asset isn't modified. The configuration script and the callback must
 both complete synchronously.
-
-If there is no settings asset, manual initialization uses SDK defaults. In that
-case, set a client token in the callback, and set an application ID if you enable
-RUM.
 
 The settings asset still controls build integration and symbol file output. If
 **Enable Datadog** is cleared in the settings asset, calling `DatadogSdk.Initialize`
