@@ -57,11 +57,10 @@ namespace Datadog.Unity.iOS
 #endif
             var errorBuffer = new byte[4096];
             var initialized = Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
-                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, errorBuffer, errorBuffer.Length);
+                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, errorBuffer, errorBuffer.Length, out var errorLength);
             if (initialized == 0)
             {
-                var length = Array.IndexOf(errorBuffer, (byte)0);
-                var message = Encoding.UTF8.GetString(errorBuffer, 0, length < 0 ? errorBuffer.Length : length);
+                var message = Encoding.UTF8.GetString(errorBuffer, 0, errorLength);
                 throw new InvalidOperationException(string.IsNullOrEmpty(message)
                     ? "Datadog SDK initialization failed."
                     : message);
@@ -313,7 +312,8 @@ namespace Datadog.Unity.iOS
 
         [DllImport("__Internal")]
         private static extern int Datadog_Initialize(string options, string buildId, string sdkVersion,
-            string unityVersion, int includeTestAssemblies, [Out] byte[] errorBuffer, int errorCapacity);
+            string unityVersion, int includeTestAssemblies, [Out] byte[] errorBuffer, int errorCapacity,
+            out int errorLength);
 
         [DllImport("__Internal")]
         private static extern long Datadog_FindImageLoadAddress(string uuid);

@@ -123,7 +123,9 @@ private struct UnityConfiguration: Decodable {
 @_cdecl("Datadog_Initialize")
 func Datadog_Initialize(optionsJSON: CString, buildID: CString, sdkVersion: CString,
                         unityVersion: CString, includeTestAssemblies: Int32,
-                        errorBuffer: CString, errorCapacity: Int32) -> Int32 {
+                        errorBuffer: CString, errorCapacity: Int32,
+                        errorLength: UnsafeMutablePointer<Int32>) -> Int32 {
+    errorLength.pointee = 0
     guard errorCapacity > 0 else { return 0 }
     do {
         let json = try requiredString(optionsJSON, field: "optionsJSON")
@@ -195,6 +197,7 @@ func Datadog_Initialize(optionsJSON: CString, buildID: CString, sdkVersion: CStr
             errorBuffer[index] = CChar(bitPattern: byte)
         }
         errorBuffer[bytes.count] = 0
+        errorLength.pointee = Int32(bytes.count)
         return 0
     }
 }
