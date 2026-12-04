@@ -2,9 +2,7 @@
 
 ## Initialization
 
-iOS now initializes its native SDK from C#, alongside the managed SDK. Crashes
-before Unity's managed runtime starts are not captured. Automatic initialization
-remains enabled for existing settings assets.
+Automatic initialization remains enabled for existing settings assets.
 
 ## Implementation APIs
 
@@ -46,7 +44,20 @@ The extra-info keys `id`, `name`, `email`, and `anonymous_id` are now ignored wi
 warning. Use `SetUserInfo` parameters for identity fields and rename custom
 attributes that use these reserved keys.
 
-## Android attribute values
+## Distributed tracing
+
+The SDK generates trace and span identifiers. Obtain a `TraceContext` through
+`DatadogSdk.Instance.ResourceTrackingHelper.GenerateTraceContext()` instead of
+constructing `TraceContext` or `TracingUuid` directly. `TracingUuid`,
+`TraceIdRepresentation`, and the `TraceContext` constructors and ID fields are
+now internal.
+
+With `TraceContextInjection.All`, both B3 formats now include trace and span IDs
+for unsampled requests, with sampling set to `0`.
+
+## Android
+
+### Attribute values
 
 Enumerable collections in Android attributes, including lists, arrays, sets,
 and LINQ sequences, are now sent as JSON arrays instead of their C# `ToString()`
@@ -62,16 +73,17 @@ values. If you need string attributes, convert values explicitly before passing
 them to the SDK. Use `value?.ToString() ?? "null"` to keep the literal string for
 null values.
 
-## Distributed tracing
+## iOS
 
-The SDK generates trace and span identifiers. Obtain a `TraceContext` through
-`DatadogSdk.Instance.ResourceTrackingHelper.GenerateTraceContext()` instead of
-constructing `TraceContext` or `TracingUuid` directly. `TracingUuid`,
-`TraceIdRepresentation`, and the `TraceContext` constructors and ID fields are
-now internal.
+### Minimum deployment target
 
-With `TraceContextInjection.All`, both B3 formats now include trace and span IDs
-for unsampled requests, with sampling set to `0`.
+Datadog Unity SDK 2.0 requires iOS 15.0 or later. Before building for iOS, set
+**Player Settings > Other Settings > Target minimum iOS Version** to **15.0** or later.
+
+### Native SDK initialization
+
+iOS now initializes its native SDK from C#, alongside the managed SDK. Crashes
+before Unity's managed runtime starts are not captured.
 
 ## WebGL Changes
 
