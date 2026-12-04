@@ -138,16 +138,6 @@ func Datadog_ClearAllData() {
     Datadog.clearAllData()
 }
 
-@_cdecl("Datadog_UpdateTelemetryConfiguration")
-func Datadog_UpdateTelemetryConfiguration(unityVersion: CString) {
-    guard let unityVersion = decodeCString(cString: unityVersion) else {
-        return
-    }
-
-    let core = CoreRegistry.default
-    core.telemetry.configuration(unityVersion: unityVersion)
-}
-
 @_cdecl("Datadog_FindImageLoadAddress")
 func Datadog_FindImageLoadAddress(imageUuid: CString) -> Int {
     guard let imageUuid = decodeCString(cString: imageUuid),

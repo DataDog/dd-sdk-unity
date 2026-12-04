@@ -1,5 +1,11 @@
 # Migration from 1.x to 2.0
 
+## Initialization
+
+iOS now initializes its native SDK from C#, alongside the managed SDK. Crashes
+before Unity's managed runtime starts are not captured. Automatic initialization
+remains enabled for existing settings assets.
+
 ## Implementation APIs
 
 SDK implementation types are now internal. Use `DatadogSdk`, `DdLogger`, and

@@ -29,7 +29,16 @@ namespace Datadog.Unity.iOS
             if (options.Enabled)
             {
                 var platform = new DatadogiOSPlatform();
-                platform.Init(options);
+                try
+                {
+                    platform.Init(options);
+                }
+                catch (Exception error)
+                {
+                    Debug.LogError(error.Message);
+                    return;
+                }
+
                 DatadogSdk.InitWithPlatform(platform, options);
             }
         }
@@ -42,21 +51,60 @@ namespace Datadog.Unity.iOS
 
         public void Init(DatadogConfigurationOptions options)
         {
-            Datadog_UpdateTelemetryConfiguration(Application.unityVersion);
+            var includeTestAssemblies = 0;
+#if UNITY_INCLUDE_TESTS
+            includeTestAssemblies = 1;
+#endif
+            Span<byte> errorBuffer = stackalloc byte[1024];
+            var initialized = Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
+                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, ref errorBuffer[0], errorBuffer.Length, out var errorLength);
+            if (initialized == 0)
+            {
+                var message = Encoding.UTF8.GetString(errorBuffer.Slice(0, errorLength));
+                throw new InvalidOperationException(string.IsNullOrEmpty(message)
+                    ? "Datadog SDK initialization failed."
+                    : message);
+            }
 
             // Debug builds have full file / line info and should not be translated, and if you're not outputting symbols
             // there will be no way to perform the translation, so avoid it.
             _shouldTranslateCsStacks = options.OutputSymbols && options.PerformNativeStackMapping && !Debug.isDebugBuild;
         }
 
-        public IRumContextProvider CreateRumContextProvider()
+        private static string SerializeConfiguration(DatadogConfigurationOptions options)
         {
-            return new DatadogiOSRumContextProvider();
+            var configuration = new InitializationOptions
+            {
+                ClientToken = options.ClientToken ?? string.Empty,
+                Env = string.IsNullOrEmpty(options.Env) ? "prod" : options.Env,
+                ServiceName = options.ServiceName,
+                Site = options.Site,
+                SdkVerbosity = options.SdkVerbosity,
+                CustomEndpoint = options.CustomEndpoint,
+                BatchSize = options.BatchSize,
+                UploadFrequency = options.UploadFrequency,
+                BatchProcessingLevel = options.BatchProcessingLevel,
+                CrashReportingEnabled = options.CrashReportingEnabled,
+                RumEnabled = options.RumEnabled,
+                RumApplicationId = options.RumApplicationId ?? string.Empty,
+                VitalsUpdateFrequency = options.VitalsUpdateFrequency,
+                SessionSampleRate = options.SessionSampleRate,
+                TelemetrySampleRate = options.TelemetrySampleRate,
+                NonFatalAppHangThreshold = options.RumEnabled && options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : (float?)null,
+                EnableTimeseries = options.EnableTimeseries,
+                TimeseriesTypes = options.TimeseriesTypes,
+            };
+            return DatadogJson.Serialize(configuration);
         }
 
         public DatadogWorker CreateWorker(IInternalLogger logger)
         {
             return new ThreadedWorker(logger);
+        }
+
+        public IRumContextProvider CreateRumContextProvider()
+        {
+            return new DatadogiOSRumContextProvider();
         }
 
         public void SetVerbosity(CoreLoggerLevel logLevel)
@@ -263,9 +311,69 @@ namespace Datadog.Unity.iOS
         private static extern void Datadog_ClearAllData();
 
         [DllImport("__Internal")]
-        private static extern void Datadog_UpdateTelemetryConfiguration(string unityVersion);
+        private static extern int Datadog_Initialize(string options, string buildId, string sdkVersion,
+            string unityVersion, int includeTestAssemblies, ref byte errorBuffer, int errorCapacity,
+            out int errorLength);
 
         [DllImport("__Internal")]
         private static extern long Datadog_FindImageLoadAddress(string uuid);
+
+        [Preserve]
+        private class InitializationOptions
+        {
+            [Preserve]
+            public string ClientToken { get; set; }
+
+            [Preserve]
+            public string Env { get; set; }
+
+            [Preserve]
+            public string ServiceName { get; set; }
+
+            [Preserve]
+            public DatadogSite Site { get; set; }
+
+            [Preserve]
+            public CoreLoggerLevel SdkVerbosity { get; set; }
+
+            [Preserve]
+            public string CustomEndpoint { get; set; }
+
+            [Preserve]
+            public BatchSize BatchSize { get; set; }
+
+            [Preserve]
+            public UploadFrequency UploadFrequency { get; set; }
+
+            [Preserve]
+            public BatchProcessingLevel BatchProcessingLevel { get; set; }
+
+            [Preserve]
+            public bool CrashReportingEnabled { get; set; }
+
+            [Preserve]
+            public bool RumEnabled { get; set; }
+
+            [Preserve]
+            public string RumApplicationId { get; set; }
+
+            [Preserve]
+            public VitalsUpdateFrequency VitalsUpdateFrequency { get; set; }
+
+            [Preserve]
+            public float SessionSampleRate { get; set; }
+
+            [Preserve]
+            public float TelemetrySampleRate { get; set; }
+
+            [Preserve]
+            public float? NonFatalAppHangThreshold { get; set; }
+
+            [Preserve]
+            public bool EnableTimeseries { get; set; }
+
+            [Preserve]
+            public TimeseriesTypes TimeseriesTypes { get; set; }
+        }
     }
 }
