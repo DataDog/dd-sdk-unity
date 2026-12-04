@@ -55,12 +55,12 @@ namespace Datadog.Unity.iOS
 #if UNITY_INCLUDE_TESTS
             includeTestAssemblies = 1;
 #endif
-            var errorBuffer = new byte[4096];
+            Span<byte> errorBuffer = stackalloc byte[1024];
             var initialized = Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
-                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, errorBuffer, errorBuffer.Length, out var errorLength);
+                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, ref errorBuffer[0], errorBuffer.Length, out var errorLength);
             if (initialized == 0)
             {
-                var message = Encoding.UTF8.GetString(errorBuffer, 0, errorLength);
+                var message = Encoding.UTF8.GetString(errorBuffer.Slice(0, errorLength));
                 throw new InvalidOperationException(string.IsNullOrEmpty(message)
                     ? "Datadog SDK initialization failed."
                     : message);
@@ -312,7 +312,7 @@ namespace Datadog.Unity.iOS
 
         [DllImport("__Internal")]
         private static extern int Datadog_Initialize(string options, string buildId, string sdkVersion,
-            string unityVersion, int includeTestAssemblies, [Out] byte[] errorBuffer, int errorCapacity,
+            string unityVersion, int includeTestAssemblies, ref byte errorBuffer, int errorCapacity,
             out int errorLength);
 
         [DllImport("__Internal")]
