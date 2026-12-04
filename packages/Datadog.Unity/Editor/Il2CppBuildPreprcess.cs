@@ -21,7 +21,7 @@ namespace Datadog.Unity.Editor
                 return;
             }
 
-            var options = DatadogConfigurationOptionsExtensions.GetOrCreate();
+            var options = DatadogSettingsAssetUtility.GetOrCreate();
             var il2CppArgs = PlayerSettings.GetAdditionalIl2CppArgs();
             if (options.Enabled && options.OutputSymbols)
             {

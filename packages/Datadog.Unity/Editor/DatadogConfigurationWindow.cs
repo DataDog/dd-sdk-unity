@@ -12,8 +12,13 @@ namespace Datadog.Unity.Editor
 {
     internal class DatadogConfigurationWindow : SettingsProvider
     {
+        private static readonly string[] InitializationChoices = { "Enabled", "Disabled" };
+
         private bool _showAdvancedOptions;
         private DatadogConfigurationOptions _options;
+        private SerializedObject _serializedOptions;
+        private SerializedProperty _automaticallyInitialize;
+        private SerializedProperty _configurationScript;
 
         public DatadogConfigurationWindow(string path, SettingsScope scopes, IEnumerable<string> keywords = null)
             : base(path, scopes, keywords)
@@ -30,7 +35,10 @@ namespace Datadog.Unity.Editor
         /// <inheritdoc/>
         public override void OnActivate(string searchContext, VisualElement rootElement)
         {
-            _options = DatadogConfigurationOptionsExtensions.GetOrCreate();
+            _options = DatadogSettingsAssetUtility.GetOrCreate();
+            _serializedOptions = new SerializedObject(_options);
+            _automaticallyInitialize = _serializedOptions.FindProperty(nameof(_options.AutomaticallyInitialize));
+            _configurationScript = _serializedOptions.FindProperty(nameof(_options.ConfigurationScript));
         }
 
         public override void OnGUI(string searchContext)
@@ -41,6 +49,28 @@ namespace Datadog.Unity.Editor
             _options.Enabled = EditorGUILayout.ToggleLeft(
                 new GUIContent("Enable Datadog", DatadogHelpStrings.EnabledTooltip),
                 _options.Enabled);
+            _serializedOptions.Update();
+            _automaticallyInitialize.boolValue = EditorGUILayout.Popup(
+                new GUIContent("Automatically Initialize", "Disable to call DatadogSdk.Initialize after obtaining runtime settings."),
+                _automaticallyInitialize.boolValue ? 0 : 1, InitializationChoices) == 0;
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PropertyField(_configurationScript,
+                new GUIContent("Configuration Asset", "An optional asset whose Configure method runs before SDK initialization."));
+            bool createConfiguration;
+            using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isUpdating ||
+                       DatadogConfigurationScriptCreator.HasPendingCreation))
+            {
+                createConfiguration = GUILayout.Button(
+                    new GUIContent("New", "Create a configuration script and assign its asset."), GUILayout.Width(45));
+            }
+            EditorGUILayout.EndHorizontal();
+            _serializedOptions.ApplyModifiedProperties();
+            if (createConfiguration)
+            {
+                DatadogConfigurationScriptCreator.ShowCreateDialog(_options);
+                GUIUtility.ExitGUI();
+            }
+
             _options.OutputSymbols = EditorGUILayout.ToggleLeft(
                 new GUIContent(
                     "Output Symbol Files",
