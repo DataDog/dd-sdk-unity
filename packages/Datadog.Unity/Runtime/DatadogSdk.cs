@@ -57,6 +57,9 @@ namespace Datadog.Unity
         /// <summary>
         /// The default logger. This logger is used when intercepting Unity logs.
         /// </summary>
+        /// <remarks>
+        /// A logger obtained before <see cref="Initialize"/> remains a no-op afterward.
+        /// </remarks>
         public DdLogger DefaultLogger
         {
             get; private set;
@@ -118,6 +121,10 @@ namespace Datadog.Unity
         /// Datadog always defaults to TrackingConsent.Pending, and it is expected that you call this method after
         /// asking the end user for their consent to track data.
         /// </summary>
+        /// <remarks>
+        /// Calls before <see cref="Initialize"/> are ignored. Apply the user's current consent
+        /// after initialization, even if the consent decision was obtained earlier.
+        /// </remarks>
         /// <param name="trackingConsent">The current value for tracking consent.</param>
         public void SetTrackingConsent(TrackingConsent trackingConsent)
         {
@@ -223,12 +230,14 @@ namespace Datadog.Unity
         }
 
         /// <summary>
-        /// Create a logger with the given logging options.
-        ///
-        /// Even if this function fails, it wil not return null, and instead will return a NoOp logger.
+        /// Creates a logger with the given logging options.
         /// </summary>
+        /// <remarks>
+        /// A logger created before <see cref="Initialize"/> remains a no-op afterward.
+        /// Create loggers after initialization.
+        /// </remarks>
         /// <param name="options">The options for the logger.</param>
-        /// <returns>The requested logger.</returns>
+        /// <returns>A logger, or a no-op logger if the SDK is not initialized or creation fails.</returns>
         public DdLogger CreateLogger(DatadogLoggingOptions options)
         {
             try
