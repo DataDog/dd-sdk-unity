@@ -15,15 +15,15 @@ using UnityEngine.SceneManagement;
 
 namespace Datadog.Unity
 {
-    public class DatadogSdk
+    public partial class DatadogSdk
     {
         public static readonly DatadogSdk Instance = new();
 
-        private IDatadogPlatform _platform = new DatadogNoOpPlatform();
+        private IDatadogPlatform _platform;
 
         private DdUnityLogHandler _logHandler;
         private DatadogWorker _worker;
-        private IInternalLogger _internalLogger = new PassThroughInternalLogger();
+        private IInternalLogger _internalLogger;
         private ResourceTrackingHelper _resourceTrackingHelper;
         private IRumContextProvider _rumContextProvider;
 
@@ -51,12 +51,15 @@ namespace Datadog.Unity
 
         private DatadogSdk()
         {
-            DefaultLogger = new DdNoOpLogger();
+            ResetInactiveState();
         }
 
         /// <summary>
         /// The default logger. This logger is used when intercepting Unity logs.
         /// </summary>
+        /// <remarks>
+        /// A logger obtained before <see cref="Initialize"/> remains a no-op afterward.
+        /// </remarks>
         public DdLogger DefaultLogger
         {
             get; private set;
@@ -66,7 +69,7 @@ namespace Datadog.Unity
         /// The instance of the RUM feature of the Datadog SDK. If RUM is not enabled,
         /// this property returns a NoOp implementation of the RUM interface, and will never return null.
         /// </summary>
-        public IDdRum Rum { get; private set; } = new DdNoOpRum();
+        public IDdRum Rum { get; private set; }
 
         internal IInternalLogger InternalLogger
         {
@@ -118,6 +121,10 @@ namespace Datadog.Unity
         /// Datadog always defaults to TrackingConsent.Pending, and it is expected that you call this method after
         /// asking the end user for their consent to track data.
         /// </summary>
+        /// <remarks>
+        /// Calls before <see cref="Initialize"/> are ignored. Apply the user's current consent
+        /// after initialization, even if the consent decision was obtained earlier.
+        /// </remarks>
         /// <param name="trackingConsent">The current value for tracking consent.</param>
         public void SetTrackingConsent(TrackingConsent trackingConsent)
         {
@@ -223,17 +230,19 @@ namespace Datadog.Unity
         }
 
         /// <summary>
-        /// Create a logger with the given logging options.
-        ///
-        /// Even if this function fails, it wil not return null, and instead will return a NoOp logger.
+        /// Creates a logger with the given logging options.
         /// </summary>
+        /// <remarks>
+        /// A logger created before <see cref="Initialize"/> remains a no-op afterward.
+        /// Create loggers after initialization.
+        /// </remarks>
         /// <param name="options">The options for the logger.</param>
-        /// <returns>The requested logger.</returns>
+        /// <returns>A logger, or a no-op logger if the SDK is not initialized or creation fails.</returns>
         public DdLogger CreateLogger(DatadogLoggingOptions options)
         {
             try
             {
-                return _platform?.CreateLogger(options, _worker);
+                return _platform.CreateLogger(options, _worker) ?? new DdNoOpLogger();
             }
             catch (Exception e)
             {
@@ -320,50 +329,54 @@ namespace Datadog.Unity
             Instance.Init(platform, options);
         }
 
-        private void Init(IDatadogPlatform platform, DatadogConfigurationOptions options)
+        private bool Init(IDatadogPlatform platform, DatadogConfigurationOptions options)
         {
             try
             {
                 _platform = platform;
 
-                // Create our worker thread
-                _worker = _platform.CreateWorker(_internalLogger);
-                _worker.AddProcessor(DdSdkProcessor.SdkTargetName, new DdSdkProcessor(_platform));
-
-                _worker.AddProcessor(DdLogsProcessor.LogsTargetName, new DdLogsProcessor());
-                _internalLogger = new InternalLogger(_worker, _platform);
-                _rumContextProvider = options.RumEnabled
-                    ? CreateRumContextProvider()
-                    : NoOpRumContextProvider.Instance;
-                _resourceTrackingHelper = new ResourceTrackingHelper(options, _rumContextProvider);
-
-                var loggingOptions = new DatadogLoggingOptions()
+                if (platform is not DatadogNoOpPlatform)
                 {
-                    RemoteLogThreshold = DdLogHelpers.LogTypeToDdLogLevel(options.RemoteLogThreshold),
-                };
-                DefaultLogger = CreateLogger(loggingOptions);
+                    // Create our worker thread
+                    _worker = _platform.CreateWorker(_internalLogger);
+                    _worker.AddProcessor(DdSdkProcessor.SdkTargetName, new DdSdkProcessor(_platform));
 
-                if (options.RumEnabled)
-                {
-                    EnableRum(options);
+                    _worker.AddProcessor(DdLogsProcessor.LogsTargetName, new DdLogsProcessor());
+                    _internalLogger = new InternalLogger(_worker, _platform);
+                    _rumContextProvider = options.RumEnabled
+                        ? CreateRumContextProvider()
+                        : NoOpRumContextProvider.Instance;
+                    _resourceTrackingHelper = new ResourceTrackingHelper(options, _rumContextProvider);
+
+                    var loggingOptions = new DatadogLoggingOptions()
+                    {
+                        RemoteLogThreshold = DdLogHelpers.LogTypeToDdLogLevel(options.RemoteLogThreshold),
+                    };
+                    DefaultLogger = CreateLogger(loggingOptions);
+
+                    if (options.RumEnabled)
+                    {
+                        EnableRum(options);
+                    }
+
+                    if (options.ForwardUnityLogs)
+                    {
+                        _logHandler = new (DefaultLogger, options.RumEnabled ? Rum : null);
+                        _logHandler.Attach();
+                    }
+
+                    _worker.Start();
                 }
-
-                if (options.ForwardUnityLogs)
-                {
-                    _logHandler = new (DefaultLogger, options.RumEnabled ? Rum : null);
-                    _logHandler.Attach();
-                }
-
-                _worker.Start();
 
                 Application.quitting += OnQuitting;
+                _initialized = true;
+                return true;
             }
             catch (Exception e)
             {
-                _rumContextProvider?.Dispose();
-                _rumContextProvider = null;
-                _resourceTrackingHelper = null;
                 _internalLogger?.TelemetryError("Error initializing DatadogSdk", e);
+                CleanupFailedInitialization();
+                return false;
             }
         }
 
@@ -421,6 +434,11 @@ namespace Datadog.Unity
             if (options.AutomaticSceneTracking)
             {
                 SceneManager.activeSceneChanged += SceneManagerOnActiveSceneChanged;
+                var scene = SceneManager.GetActiveScene();
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManagerOnActiveSceneChanged(default(Scene), scene);
+                }
             }
         }
 
@@ -440,24 +458,70 @@ namespace Datadog.Unity
         /// <param name="isQuitting">Whether we're being called in response to <c>Application.quitting</c>.</param>
         private void ShutdownInstance(bool isQuitting)
         {
-            // Clean up any game objects added to the scene by the SDK, but avoid doing so if the application is
-            // shutting down: only delete objects in response to manual DatadogSdk.Shutdown() calls, i.e. in unit tests
-            if (!isQuitting && _performanceTrackerObject != null)
+            try
             {
-                UnityEngine.Object.Destroy(_performanceTrackerObject);
-                _performanceTrackerObject = null;
+                ReleaseResources(isQuitting);
             }
+            finally
+            {
+                ResetInactiveState();
+            }
+        }
 
-            // Always clean up SDK state
-            _rumContextProvider?.Dispose();
+        private void ReleaseResources(bool isQuitting)
+        {
+            Application.quitting -= OnQuitting;
+            SceneManager.activeSceneChanged -= SceneManagerOnActiveSceneChanged;
+            var performanceTracker = _performanceTrackerObject;
+            var contextProvider = _rumContextProvider;
+            var logHandler = _logHandler;
+            var worker = _worker;
+            var runtimeOptions = _runtimeOptions;
+            _performanceTrackerObject = null;
             _rumContextProvider = null;
             _resourceTrackingHelper = null;
-            _platform = null;
-            DefaultLogger = null;
-            _logHandler?.Detach();
             _logHandler = null;
-            _worker?.Stop();
             _worker = null;
+            _runtimeOptions = null;
+
+            Release(() =>
+            {
+                // Unity destroys scene objects when the application quits.
+                if (!isQuitting && performanceTracker != null)
+                {
+                    UnityEngine.Object.Destroy(performanceTracker);
+                }
+            });
+            Release(() => contextProvider?.Dispose());
+            Release(() => logHandler?.Detach());
+            Release(() => worker?.Stop());
+            Release(() =>
+            {
+                if (runtimeOptions != null)
+                {
+                    UnityEngine.Object.Destroy(runtimeOptions);
+                }
+            });
+            void Release(Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception exception)
+                {
+                    InternalLogger.Log(DdLogLevel.Error, $"Datadog SDK cleanup failed: {exception}");
+                }
+            }
+        }
+
+        private void ResetInactiveState()
+        {
+            _platform = new DatadogNoOpPlatform();
+            DefaultLogger = new DdNoOpLogger();
+            Rum = new DdNoOpRum();
+            _internalLogger = new PassThroughInternalLogger();
+            _initialized = false;
         }
 
         private void OnQuitting()

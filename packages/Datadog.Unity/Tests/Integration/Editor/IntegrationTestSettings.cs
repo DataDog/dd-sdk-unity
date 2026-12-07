@@ -39,6 +39,8 @@ namespace Datadog.Unity.Tests.Integration
             try
             {
                 settings.Enabled = true;
+                settings.AutomaticallyInitialize = true;
+                settings.ConfigurationScript = null;
                 settings.SdkVerbosity = CoreLoggerLevel.Warn;
                 settings.ClientToken = "fake-client-token";
                 settings.Env = "integration-test";

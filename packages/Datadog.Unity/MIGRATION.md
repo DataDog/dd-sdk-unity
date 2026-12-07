@@ -11,6 +11,10 @@ remains enabled for existing settings assets.
 SDK implementation types are now internal. Use `DatadogSdk`, `DdLogger`, and
 `IDdRum` for logging and RUM.
 
+`Datadog.Unity.Editor.DatadogConfigurationOptionsExtensions` is removed. To set
+options at runtime, use a configuration script or `DatadogSdk.Initialize`. See
+[Runtime configuration](README.md#runtime-configuration).
+
 For feature flags, obtain an `IFlagsClient` through `DdFlags.Instance.CreateClient()`
 instead of referring to `FlagsClient`. Omit the client name parameter to use the
 default flags client (`"default"`).
@@ -70,6 +74,9 @@ With `TraceContextInjection.All`, both B3 formats now include trace and span IDs
 for unsampled requests, with sampling set to `0`.
 
 ## WebGL Changes
+
+WebGL now defaults a null or empty `Env` to `prod`, matching Android and iOS.
+Set `Env` explicitly if your application should report a different environment.
 
 Update both Browser SDK scripts in your WebGL template. The example uses the US1
 site; use the CDN site for your Datadog organization.

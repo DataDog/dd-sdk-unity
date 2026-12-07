@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.Scripting;
 

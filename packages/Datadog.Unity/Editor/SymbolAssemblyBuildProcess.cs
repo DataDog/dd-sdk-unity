@@ -45,7 +45,7 @@ namespace Datadog.Unity.Editor
 
         public void OnPostprocessBuild(BuildReport report)
         {
-            var options = DatadogConfigurationOptionsExtensions.GetOrCreate();
+            var options = DatadogSettingsAssetUtility.GetOrCreate();
             if (report.summary.platformGroup == BuildTargetGroup.iOS)
             {
                 WriteBuildId(options, report.summary.platformGroup, report.summary.guid.ToString(), report.summary.outputPath);
@@ -57,7 +57,7 @@ namespace Datadog.Unity.Editor
 
         public void OnPostGenerateGradleAndroidProject(string path)
         {
-            var options = DatadogConfigurationOptionsExtensions.GetOrCreate();
+            var options = DatadogSettingsAssetUtility.GetOrCreate();
             // Since Unity doesn't give us a copy of a buildGUID at this stage, generate our own.
             var buildGuid = Guid.NewGuid().ToString();
             WriteBuildId(options, BuildTargetGroup.Android, buildGuid, path);

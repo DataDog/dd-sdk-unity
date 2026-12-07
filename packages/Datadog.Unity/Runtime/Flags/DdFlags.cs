@@ -72,13 +72,13 @@ namespace Datadog.Unity.Flags
 
                 configuration ??= new FlagsConfiguration();
 
-                var options = DatadogConfigurationOptions.Load();
+                var options = DatadogSdk.Instance.RuntimeOptions ?? DatadogConfigurationOptions.Load();
 
                 if (string.IsNullOrEmpty(options?.Env))
                 {
                     ReportMisconfiguration(logger,
                         "DdFlags.Enable() requires the Datadog 'Env' setting to be configured. " +
-                        "Set Env in your DatadogSettings asset. " +
+                        "Set Env during DatadogSdk.Initialize or in your DatadogSettings asset. " +
                         "Flag evaluations will return default values.");
                     return;
                 }
@@ -87,7 +87,7 @@ namespace Datadog.Unity.Flags
                 {
                     ReportMisconfiguration(logger,
                         "DdFlags.Enable() requires the Datadog 'ClientToken' setting to be configured. " +
-                        "Set ClientToken in your DatadogSettings asset. " +
+                        "Set ClientToken during DatadogSdk.Initialize or in your DatadogSettings asset. " +
                         "Flag evaluations will return default values.");
                     return;
                 }
@@ -135,7 +135,7 @@ namespace Datadog.Unity.Flags
                     return existingClient;
                 }
 
-                var options = DatadogConfigurationOptions.Load();
+                var options = DatadogSdk.Instance.RuntimeOptions ?? DatadogConfigurationOptions.Load();
 
                 string precomputeEndpoint;
                 if (!string.IsNullOrEmpty(_configuration.CustomFlagsEndpoint))

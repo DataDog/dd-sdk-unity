@@ -21,49 +21,35 @@ namespace Datadog.Unity.WebGL
     internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var logsAvailable = DatadogWebGLLogs.IsAvailable;
-                var rumAvailable = DatadogWebGLRum.IsAvailable;
-                if (!logsAvailable)
-                {
-                    DatadogSdk.Instance.InternalLogger.Log(
-                        DdLogLevel.Debug,
-                        "Browser Logs SDK script is unavailable. Logs will use the no-op implementation.");
-                }
-
-                if (!rumAvailable)
-                {
-                    DatadogSdk.Instance.InternalLogger.Log(
-                        DdLogLevel.Debug,
-                        "Browser RUM SDK script is unavailable. RUM will use the no-op implementation.");
-                }
-
-                IDatadogPlatform platform = logsAvailable || rumAvailable
-                    ? new DatadogWebGLPlatform(logsAvailable, rumAvailable)
-                    : new DatadogNoOpPlatform();
-                platform.Init(options);
-                DatadogSdk.InitWithPlatform(platform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogWebGLPlatform());
         }
     }
 
     internal class DatadogWebGLPlatform : IDatadogPlatform
     {
-        private readonly DatadogWebGLLogs _logs;
-        private readonly DatadogWebGLRum _rum;
-
-        internal DatadogWebGLPlatform(bool logsAvailable, bool rumAvailable)
-        {
-            _logs = logsAvailable ? new DatadogWebGLLogs() : null;
-            _rum = rumAvailable ? new DatadogWebGLRum() : null;
-        }
+        private DatadogWebGLLogs _logs;
+        private DatadogWebGLRum _rum;
 
         public void Init(DatadogConfigurationOptions options)
         {
+            _logs = DatadogWebGLLogs.IsAvailable ? new DatadogWebGLLogs() : null;
+            _rum = DatadogWebGLRum.IsAvailable ? new DatadogWebGLRum() : null;
+            if (_logs == null)
+            {
+                DatadogSdk.Instance.InternalLogger.Log(
+                    DdLogLevel.Debug,
+                    "Browser Logs SDK script is unavailable. Logs will use the no-op implementation.");
+            }
+
+            if (_rum == null)
+            {
+                DatadogSdk.Instance.InternalLogger.Log(
+                    DdLogLevel.Debug,
+                    "Browser RUM SDK script is unavailable. RUM will use the no-op implementation.");
+            }
+
             _logs?.Init(options);
         }
 

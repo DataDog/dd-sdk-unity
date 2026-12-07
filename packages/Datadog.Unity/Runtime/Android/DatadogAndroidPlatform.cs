@@ -23,15 +23,9 @@ namespace Datadog.Unity.Android
     internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var datadogPlatform = new DatadogAndroidPlatform();
-                datadogPlatform.Init(options);
-                DatadogSdk.InitWithPlatform(datadogPlatform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogAndroidPlatform());
         }
     }
 
@@ -39,11 +33,6 @@ namespace Datadog.Unity.Android
     {
         private AndroidJavaClass _datadogClass;
         private bool _shouldTranslateCsStacks = false;
-
-        public DatadogAndroidPlatform()
-        {
-            _datadogClass = new AndroidJavaClass("com.datadog.android.Datadog");
-        }
 
         public IRumContextProvider CreateRumContextProvider()
         {
@@ -57,6 +46,7 @@ namespace Datadog.Unity.Android
 
         public void Init(DatadogConfigurationOptions options)
         {
+            _datadogClass = new AndroidJavaClass("com.datadog.android.Datadog");
             var applicationId = options.RumApplicationId == string.Empty ? null : options.RumApplicationId;
             SetVerbosity(options.SdkVerbosity);
 
