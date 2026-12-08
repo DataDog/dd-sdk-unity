@@ -5,135 +5,164 @@
 
 let ddLogsLib = {
     DDLogs_IsAvailable: function() {
-        return typeof DD_LOGS !== 'undefined' && !!DD_LOGS;
+        return ddUnitySafeCall('DDLogs_IsAvailable', () => {
+            return typeof DD_LOGS !== 'undefined' && !!DD_LOGS;
+        }, false);
     },
 
     DDLogs_SetUserInfo: function(userInfo) {
-        let jsUserInfo = JSON.parse(UTF8ToString(userInfo));
-        DD_LOGS.setUser(jsUserInfo);
+        return ddUnitySafeCall('DDLogs_SetUserInfo', () => {
+            let jsUserInfo = JSON.parse(UTF8ToString(userInfo));
+            DD_LOGS.setUser(jsUserInfo);
+        });
     },
 
     DDLogs_ClearUserInfo: function() {
-        DD_LOGS.clearUser();
+        return ddUnitySafeCall('DDLogs_ClearUserInfo', () => {
+            DD_LOGS.clearUser();
+        });
     },
 
     DDLogs_SetTrackingConsent: function(rawTrackingConsent) {
-        DD_LOGS.setTrackingConsent(UTF8ToString(rawTrackingConsent));
+        return ddUnitySafeCall('DDLogs_SetTrackingConsent', () => {
+            DD_LOGS.setTrackingConsent(UTF8ToString(rawTrackingConsent));
+        });
     },
 
     DDLogs_SetUserProperties: function(properties) {
-        let jsProperties = JSON.parse(UTF8ToString(properties)) || {};
-        for (var key in jsProperties) {
-            DD_LOGS.setUserProperty(key, jsProperties[key]);
-        }
+        return ddUnitySafeCall('DDLogs_SetUserProperties', () => {
+            let jsProperties = JSON.parse(UTF8ToString(properties)) || {};
+            for (var key in jsProperties) {
+                DD_LOGS.setUserProperty(key, jsProperties[key]);
+            }
+        });
     },
 
-    DDLogs_InitLogs: function (jsonConfiguration) {
-        let configStr = UTF8ToString(jsonConfiguration);
-        let config = JSON.parse(configStr);
-        this._activeLoggers = {}
-        DD_LOGS.init(config);
+    DDLogs_InitLogs: function(jsonConfiguration) {
+        return ddUnitySafeCall('DDLogs_InitLogs', () => {
+            let configStr = UTF8ToString(jsonConfiguration);
+            let config = JSON.parse(configStr);
+            this._activeLoggers = {}
+            DD_LOGS.init(config);
+        });
     },
 
-    DDLogs_CreateLogger: function (loggerId, configuration) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let configStr = UTF8ToString(configuration);
-        let jsConfig = JSON.parse(configStr);
+    DDLogs_CreateLogger: function(loggerId, configuration) {
+        return ddUnitySafeCall('DDLogs_CreateLogger', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let configStr = UTF8ToString(configuration);
+            let jsConfig = JSON.parse(configStr);
 
-        let logger = DD_LOGS.createLogger(
-            jsConfig.name,
-            {}
-        );
-        logger.setHandler(['http', 'console']);
-        this._activeLoggers[loggerIdStr] = logger;
+            let logger = DD_LOGS.createLogger(
+                jsConfig.name,
+                {}
+            );
+            logger.setHandler(['http', 'console']);
+            this._activeLoggers[loggerIdStr] = logger;
+        });
     },
 
     DDLogs_AddGlobalAttributes: function(attributes) {
-        let attributesStr = UTF8ToString(attributes);
-        let jsAttributes = JSON.parse(attributesStr) || {};
-        for (var key in jsAttributes) {
-            DD_LOGS.setGlobalContextProperty(key, jsAttributes[key]);
-        }
+        return ddUnitySafeCall('DDLogs_AddGlobalAttributes', () => {
+            let attributesStr = UTF8ToString(attributes);
+            let jsAttributes = JSON.parse(attributesStr) || {};
+            for (var key in jsAttributes) {
+                DD_LOGS.setGlobalContextProperty(key, jsAttributes[key]);
+            }
+        });
     },
 
     DDLogs_RemoveGlobalAttribute: function(key) {
-        let keyStr = UTF8ToString(key);
-        DD_LOGS.removeGlobalContextProperty(keyStr);
+        return ddUnitySafeCall('DDLogs_RemoveGlobalAttribute', () => {
+            let keyStr = UTF8ToString(key);
+            DD_LOGS.removeGlobalContextProperty(keyStr);
+        });
     },
 
-    DDLogs_Log: function (loggerId, message, level, errorKind, errorMessage, errorStackTrace, attributes) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let logger = this._activeLoggers[loggerIdStr];
-        if (!logger) {
-            return;
-        }
-
-        let attributesStr = UTF8ToString(attributes);
-        let jsAttributes = JSON.parse(attributesStr) || {};
-        let jsError = null;
-        if (errorMessage && errorKind && errorStackTrace) {
-            jsError = new Error(UTF8ToString(errorMessage));
-            jsError.name = UTF8ToString(errorKind);
-            jsError.stack = UTF8ToString(errorStackTrace);
-
-            let fingerprint = jsAttributes['_dd.error.fingerprint'];
-            if (fingerprint) {
-                jsAttributes.remove('_dd.error.fingerprint');
-                jsAttributes['error.fingerprint'] = fingerprint;
+    DDLogs_Log: function(loggerId, message, level, errorKind, errorMessage, errorStackTrace, attributes) {
+        return ddUnitySafeCall('DDLogs_Log', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let logger = this._activeLoggers[loggerIdStr];
+            if (!logger) {
+                return;
             }
-        }
 
-        logger.log(
-            UTF8ToString(message), jsAttributes, UTF8ToString(level), jsError);
+            let attributesStr = UTF8ToString(attributes);
+            let jsAttributes = JSON.parse(attributesStr) || {};
+            let jsError = null;
+            if (errorMessage && errorKind && errorStackTrace) {
+                jsError = new Error(UTF8ToString(errorMessage));
+                jsError.name = UTF8ToString(errorKind);
+                jsError.stack = UTF8ToString(errorStackTrace);
+
+                let fingerprint = jsAttributes['_dd.error.fingerprint'];
+                if (fingerprint) {
+                    jsAttributes.remove('_dd.error.fingerprint');
+                    jsAttributes['error.fingerprint'] = fingerprint;
+                }
+            }
+
+            logger.log(
+                UTF8ToString(message), jsAttributes, UTF8ToString(level), jsError);
+        });
     },
 
-    DDLogs_AddTag: function (loggerId, tag, value) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let logger = this._activeLoggers[loggerIdStr];
-        if (!logger) {
-            return;
-        }
+    DDLogs_AddTag: function(loggerId, tag, value) {
+        return ddUnitySafeCall('DDLogs_AddTag', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let logger = this._activeLoggers[loggerIdStr];
+            if (!logger) {
+                return;
+            }
 
-        let tagStr = UTF8ToString(tag);
-        let valueStr = UTF8ToString(value);
-        logger.addTag(tagStr, valueStr);
+            let tagStr = UTF8ToString(tag);
+            let valueStr = UTF8ToString(value);
+            logger.addTag(tagStr, valueStr);
+        });
     },
 
-    DDLogs_RemoveTagsWithKey: function (loggerId, tag) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let logger = this._activeLoggers[loggerIdStr];
-        if (!logger) {
-            return;
-        }
+    DDLogs_RemoveTagsWithKey: function(loggerId, tag) {
+        return ddUnitySafeCall('DDLogs_RemoveTagsWithKey', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let logger = this._activeLoggers[loggerIdStr];
+            if (!logger) {
+                return;
+            }
 
-        let tagStr = UTF8ToString(tag);
-        logger.removeTagsWithKey(tagStr);
+            let tagStr = UTF8ToString(tag);
+            logger.removeTagsWithKey(tagStr);
+        });
     },
 
-    DDLogs_AddAttribute: function (loggerId, jsonAttribute) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let logger = this._activeLoggers[loggerIdStr];
-        if (!logger) {
-            return;
-        }
+    DDLogs_AddAttribute: function(loggerId, jsonAttribute) {
+        return ddUnitySafeCall('DDLogs_AddAttribute', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let logger = this._activeLoggers[loggerIdStr];
+            if (!logger) {
+                return;
+            }
 
-        let attributesStr = UTF8ToString(jsonAttribute);
-        let attributes = JSON.parse(attributesStr);
-        for (var key in attributes) {
-            logger.setContextProperty(key, attributes[key]);
-        }
+            let attributesStr = UTF8ToString(jsonAttribute);
+            let attributes = JSON.parse(attributesStr);
+            for (var key in attributes) {
+                logger.setContextProperty(key, attributes[key]);
+            }
+        });
     },
 
     DDLogs_RemoveAttribute: function(loggerId, key) {
-        let loggerIdStr = UTF8ToString(loggerId);
-        let logger = this._activeLoggers[loggerIdStr];
-        if (!logger) {
-            return;
-        }
+        return ddUnitySafeCall('DDLogs_RemoveAttribute', () => {
+            let loggerIdStr = UTF8ToString(loggerId);
+            let logger = this._activeLoggers[loggerIdStr];
+            if (!logger) {
+                return;
+            }
 
-        let attributeKey = UTF8ToString(key);
-        logger.removeContextProperty(attributeKey);
+            let attributeKey = UTF8ToString(key);
+            logger.removeContextProperty(attributeKey);
+        });
     }
 };
 
+autoAddDeps(ddLogsLib, '$ddUnitySafeCall');
 mergeInto(LibraryManager.library, ddLogsLib);

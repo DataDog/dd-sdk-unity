@@ -5,5 +5,27 @@
 mergeInto(LibraryManager.library, {
     DDTests_SetResult: function(result) {
         window.__datadogIntegrationTestResult = UTF8ToString(result);
+    },
+
+    DDTests_SetRumBridgeFailure: function(enabled) {
+        if (enabled) {
+            this._datadogTestStartView = DD_RUM.startView;
+            DD_RUM.startView = function() {
+                throw new Error('Test RUM bridge failure');
+            };
+        } else {
+            DD_RUM.startView = this._datadogTestStartView;
+            delete this._datadogTestStartView;
+        }
+    },
+
+    DDTests_SetLogsBridgeFailure: function(enabled) {
+        if (enabled) {
+            this._datadogTestLoggers = this._activeLoggers;
+            this._activeLoggers = undefined;
+        } else {
+            this._activeLoggers = this._datadogTestLoggers;
+            delete this._datadogTestLoggers;
+        }
     }
 });

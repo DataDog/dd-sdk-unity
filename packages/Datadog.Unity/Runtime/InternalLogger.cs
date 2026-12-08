@@ -17,6 +17,7 @@ namespace Datadog.Unity.Core
 
         public void Log(DdLogLevel level, string message);
         public void TelemetryError(string message, Exception exception);
+        public void TelemetryError(string message, string stack, string kind);
         public void TelemetryDebug(string message);
         public void TelemetryDebug(string message, IDictionary<string, object> attributes);
     }
@@ -34,6 +35,10 @@ namespace Datadog.Unity.Core
         }
 
         public void TelemetryError(string message, Exception exception)
+        {
+        }
+
+        public void TelemetryError(string message, string stack, string kind)
         {
         }
 
@@ -71,10 +76,15 @@ namespace Datadog.Unity.Core
 
         public void TelemetryError(string message, Exception exception)
         {
+            TelemetryError(message, GetExceptionStack(exception), exception?.GetType().ToString());
+        }
+
+        public void TelemetryError(string message, string stack, string kind)
+        {
             _worker.AddMessage(DdTelemetryProcessor.TelemetryErrorMessage.Create(
                 message,
-                GetExceptionStack(exception),
-                exception?.GetType().ToString()));
+                stack,
+                kind));
         }
 
         public void TelemetryDebug(string message)

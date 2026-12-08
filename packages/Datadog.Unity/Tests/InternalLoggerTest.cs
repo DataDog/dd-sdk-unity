@@ -145,6 +145,18 @@ namespace Datadog.Unity.Tests
                 "System.InvalidOperationException");
         }
 
+        [TestCase("TypeError: JavaScript failure\n    at startView (bridge.js:10:2)", "TypeError")]
+        [TestCase("Custom thrown value", null)]
+        public void TelemetryErrorPreservesRawStackAndKind(string stack, string kind)
+        {
+            var platform = Substitute.For<IDatadogPlatform>();
+            var logger = new InternalLogger(new PassthroughWorker(), platform);
+
+            logger.TelemetryError("JavaScript bridge error", stack, kind);
+
+            platform.Received(1).SendErrorTelemetry("JavaScript bridge error", stack, kind);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void TelemetryErrorPreservesExceptionMessagesAndStacks(bool withInnerException)
