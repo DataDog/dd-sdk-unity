@@ -5,6 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
+using AOT;
 using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
@@ -29,11 +31,16 @@ namespace Datadog.Unity.WebGL
 
     internal class DatadogWebGLPlatform : IDatadogPlatform
     {
+        private delegate void BridgeErrorCallback(string operation, string error, string kind);
+
+        private static readonly BridgeErrorCallback _errorCallback = OnBridgeError;
+
         private DatadogWebGLLogs _logs;
         private DatadogWebGLRum _rum;
 
         public void Init(DatadogConfigurationOptions options)
         {
+            DDUnity_SetErrorCallback(_errorCallback);
             _logs = DatadogWebGLLogs.IsAvailable ? new DatadogWebGLLogs() : null;
             _rum = DatadogWebGLRum.IsAvailable ? new DatadogWebGLRum() : null;
             if (_logs == null)
@@ -52,6 +59,24 @@ namespace Datadog.Unity.WebGL
 
             _logs?.Init(options);
         }
+
+        [MonoPInvokeCallback(typeof(BridgeErrorCallback))]
+        private static void OnBridgeError(string operation, string error, string kind)
+        {
+            try
+            {
+                var logger = DatadogSdk.Instance.InternalLogger;
+                logger.Log(DdLogLevel.Warn, $"Error calling {operation}: {error}");
+                logger.TelemetryError($"Error calling {operation}", error, kind);
+            }
+            catch (Exception)
+            {
+                // Managed exceptions must not escape a native callback.
+            }
+        }
+
+        [DllImport("__Internal")]
+        private static extern void DDUnity_SetErrorCallback(BridgeErrorCallback callback);
 
         public IRumContextProvider CreateRumContextProvider()
         {
