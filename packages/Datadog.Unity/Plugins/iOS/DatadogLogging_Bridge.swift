@@ -7,20 +7,7 @@ import DatadogCore
 import DatadogLogs
 import DatadogInternal
 
-private class LogRegistry {
-    public static let shared = LogRegistry()
-
-    var logs: [String: LoggerProtocol] = [:]
-
-    func createLogger(options: Logger.Configuration) -> String {
-        let logger = Logger.create(with: options)
-
-        let id = UUID()
-        let idString = id.uuidString
-        logs[idString] = logger
-        return idString
-    }
-}
+private let logRegistry = LogRegistry<LoggerProtocol>()
 
 extension Logs.Configuration: Decodable {
     public init(from decoder: Decoder) throws {
@@ -74,7 +61,8 @@ func DatadogLogging_CreateLogger(jsonLoggingOptions: UnsafeMutablePointer<CChar>
        let data = stringLoggingOptions.data(using: .utf8),
        let options = try? JSONDecoder().decode(Logger.Configuration.self, from: data) {
 
-        let loggerId = LogRegistry.shared.createLogger(options: options)
+        let logger = Logger.create(with: options)
+        let loggerId = logRegistry.register(logger)
         return strdup(loggerId)
     }
 
@@ -94,7 +82,7 @@ func DatadogLogging_Log(
         }
 
         if let idString = String(cString: logId, encoding: .utf8),
-           let logger = LogRegistry.shared.logs[idString],
+           let logger = logRegistry.logger(for: idString),
            let swiftMessage = String(cString: message, encoding: .utf8) {
 
             var decodedAttributes: [String: Encodable]?
@@ -130,7 +118,7 @@ func DatadogLogging_AddTag(logId: UnsafeMutablePointer<CChar>?, tag: UnsafeMutab
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         if let value = value, let swiftValue = String(cString: value, encoding: .utf8) {
             logger.addTag(withKey: swiftTag, value: swiftValue)
@@ -147,7 +135,7 @@ func DatadogLogging_RemoveTag(logId: UnsafeMutablePointer<CChar>?, tag: UnsafeMu
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         logger.remove(tag: swiftTag)
     }
@@ -160,7 +148,7 @@ func DatadogLogging_RemoveTagWithKey(logId: UnsafeMutablePointer<CChar>?, tag: U
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         logger.removeTag(withKey: swiftTag)
     }
@@ -173,7 +161,7 @@ func DatadogLogging_AddAttribute(logId: UnsafeMutablePointer<CChar>?, attributeJ
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let jsonAttribute = decodeJsonCString(cString: attributeJson) {
         jsonAttribute.forEach { (key, value) in
             logger.addAttribute(forKey: key, value: castAnyToEncodable(value))
@@ -188,7 +176,7 @@ func DatadogLogging_RemoveAttribute(logId: UnsafeMutablePointer<CChar>?, key: Un
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftKey = String(cString: key, encoding: .utf8) {
         logger.removeAttribute(forKey: swiftKey)
     }

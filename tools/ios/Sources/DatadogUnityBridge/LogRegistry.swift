@@ -1,0 +1,1 @@
+../../../../packages/Datadog.Unity/Plugins/iOS/LogRegistry.swift
