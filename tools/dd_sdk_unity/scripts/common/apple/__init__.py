@@ -6,6 +6,7 @@
 Utility code for interacting with Xcode build tools and iOS simulators.
 """
 from dd_sdk_unity.scripts.common.apple.frontend import AppleDeviceSpec, run_apple_device
+from dd_sdk_unity.scripts.common.apple.xcbeautify import run_with_xcbeautify
 from dd_sdk_unity.scripts.common.apple.xcode import run_xcodebuild
 from dd_sdk_unity.scripts.common.apple.xcrun import Simctl, Xcrun
 
@@ -14,5 +15,6 @@ __all__ = [
     'Simctl',
     'Xcrun',
     'run_apple_device',
+    'run_with_xcbeautify',
     'run_xcodebuild',
 ]

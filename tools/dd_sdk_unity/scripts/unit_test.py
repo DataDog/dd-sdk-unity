@@ -3,14 +3,17 @@
 # (https://www.datadoghq.com/). Copyright 2025-Present Datadog, Inc.
 
 """
-Runs the unit test suite for the Unity SDK's C# implementation layer.
+Runs the Unity SDK's unit tests.
 """
 import argparse
 import os
+import sys
+from pathlib import Path
 
 from junitparser.junitparser import JUnitXml, TestCase
 
 from dd_sdk_unity.scripts.common import TestMode, parse_test_filters
+from dd_sdk_unity.scripts.common.apple.xcbeautify import run_with_xcbeautify
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.unity import UnityCli, resolve_unity_install
 
@@ -43,6 +46,30 @@ def unit_test(version_prefix: str, project_path: str, platforms: list[TestMode],
     unity_install = resolve_unity_install(unity_installs, version_prefix)
     if not unity_install:
         raise RuntimeError(f'No Unity version matching {version_prefix} is installed')
+
+    if sys.platform == 'darwin':
+        swift_junit_abspath = os.path.abspath(out_junit_path_pattern % {'platform': 'swift'})
+        os.makedirs(os.path.dirname(swift_junit_abspath), exist_ok=True)
+        Path(swift_junit_abspath).unlink(missing_ok=True)
+        log.info('Running native Swift unit tests with ThreadSanitizer...')
+        swift_command = [
+            'xcrun', 'swift', 'test',
+            '--package-path', os.path.join(__repo_root__, 'tools', 'ios'),
+            '--sanitize', 'thread',
+            # SwiftPM writes XCTest xUnit reports through its parallel runner.
+            '--parallel', '--num-workers', '1', '--disable-swift-testing',
+            '--xunit-output', swift_junit_abspath,
+        ]
+        exitcode = run_with_xcbeautify(
+            swift_command,
+            env={**os.environ, 'TSAN_OPTIONS': 'halt_on_error=1'},
+            preserve_unbeautified=True,
+        )
+        if exitcode:
+            return exitcode
+        if not os.path.isfile(swift_junit_abspath):
+            raise RuntimeError(f'SwiftPM failed to write test results to {swift_junit_abspath}')
+        log.info(f'JUnit results written to: {swift_junit_abspath}')
 
     for platform in platforms:
         # Compute paths to artifact files
