@@ -52,6 +52,25 @@ namespace Datadog.Unity.Editor.Tests
             Assert.AreEqual(lines, gotLines);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DependencyWriteUpdatesExistingPin(bool hasMetricsCompatibilityFix)
+        {
+            string original = hasMetricsCompatibilityFix
+                ? GradleFileAsModifiedByDatadogGradlePostProcessor
+                : GradleFileWithDatadogDependencies;
+            string[] gotLines = DatadogGradlePostProcessor.ApplyDatadogDependencies(
+                original.Split("\n"), "3.17.0", new[] { "dd-sdk-android-rum", "dd-sdk-android-logs", "dd-sdk-android-ndk" });
+
+            Assert.AreEqual(GradleFileWithDatadogDependencies.Replace("3.10.0", "3.17.0"), string.Join("\n", gotLines));
+
+            if (hasMetricsCompatibilityFix)
+            {
+                gotLines = DatadogGradlePostProcessor.ApplyAndroidxMetricsCompatibilityFix(gotLines);
+                Assert.AreEqual(GradleFileAsModifiedByDatadogGradlePostProcessor.Replace("3.10.0", "3.17.0"), string.Join("\n", gotLines));
+            }
+        }
+
         [Test]
         public void DependencyWriteHasNoEffectWithoutFileTreeAnchor()
         {
