@@ -87,7 +87,7 @@ func DatadogRum_StartResource(key: CString?, httpMethod: CString?, url: CString,
 }
 
 @_cdecl("DatadogRum_StopResource")
-func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: Int,
+func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: Int32,
                                     size: Int64, attributes: CString?) {
     if let key = decodeCString(cString: key),
        let resourceType = decodeResourceType(fromCString: resourceType) {
@@ -105,7 +105,7 @@ func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: 
         }
 
         // Using -1 as a special value to mean nil, as passing optional ints in C# is difficult.
-        let statusCode = statusCode == -1 ? nil : statusCode
+        let statusCode = statusCode == -1 ? nil : Int(statusCode)
         let size = size == -1 ? nil : size;
 
         RUMMonitor.shared().stopResource(resourceKey: key, statusCode: statusCode, kind: resourceType, size: size, attributes: decodedAttributes)
