@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Datadog.Unity.Logs;
 using Newtonsoft.Json.Linq;
@@ -147,6 +148,86 @@ namespace Datadog.Unity.Tests.Integration.Logs
             {
                 Assert.AreEqual(log.ApplicationVersion, "1.123");
             }
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task LogLevelsRespectRemoteThresholdAndSampling()
+        {
+            var sdk = DatadogSdk.Instance;
+            sdk.SetTrackingConsent(TrackingConsent.Granted);
+            var prefix = $"LogLevels-{Guid.NewGuid():N}";
+            var logger = sdk.CreateLogger(new() { RemoteLogThreshold = DdLogLevel.Debug });
+            var levels = new (string Status, Action<string> Send)[]
+            {
+                ("debug", message => logger.Debug(message)),
+                ("info", message => logger.Info(message)),
+                ("notice", message => logger.Notice(message)),
+                ("warn", message => logger.Warn(message)),
+                ("error", message => logger.Error(message)),
+                ("critical", message => logger.Critical(message)),
+            };
+            foreach (var (status, send) in levels)
+            {
+                send($"{prefix}-{status}");
+            }
+
+            logger.Log(DdLogLevel.Notice, $"{prefix}-explicit");
+            var filtered = sdk.CreateLogger(new() { RemoteLogThreshold = DdLogLevel.Error });
+            filtered.Warn($"{prefix}-below-threshold");
+            filtered.Error($"{prefix}-at-threshold");
+            var silent = sdk.CreateLogger(new() { RemoteSampleRate = 0 });
+            silent.Critical($"{prefix}-sampled-out");
+            logger.Info($"{prefix}-complete");
+
+            var received = await MockServer.WaitFor(
+                select: snapshot => snapshot.Logs.Where(log => log.Message.StartsWith(prefix, StringComparison.Ordinal)).ToList(),
+                until: logs => logs.Any(log => log.Message == $"{prefix}-complete"));
+            var logs = received.Result.ToDictionary(log => log.Message);
+            Assert.AreEqual(levels.Length + 3, logs.Count);
+#if UNITY_ANDROID
+            // The Android SDK has no Notice level. Unity forwards it as Info.
+            const string expectedNoticeStatus = "info";
+#else
+            const string expectedNoticeStatus = "notice";
+#endif
+            foreach (var (status, _) in levels)
+            {
+                var expectedStatus = status == "notice" ? expectedNoticeStatus : status;
+                Assert.AreEqual(expectedStatus, logs[$"{prefix}-{status}"].Status, $"{status} log");
+            }
+
+            Assert.AreEqual(expectedNoticeStatus, logs[$"{prefix}-explicit"].Status);
+            Assert.AreEqual("error", logs[$"{prefix}-at-threshold"].Status);
+            Assert.IsFalse(logs.ContainsKey($"{prefix}-below-threshold"));
+            Assert.IsFalse(logs.ContainsKey($"{prefix}-sampled-out"));
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task LogErrorWithFingerprintIsDelivered()
+        {
+            var sdk = DatadogSdk.Instance;
+            sdk.SetTrackingConsent(TrackingConsent.Granted);
+            var logger = sdk.CreateLogger(new() { RemoteSampleRate = 100 });
+            var message = $"FingerprintLog-{Guid.NewGuid():N}";
+            const string kind = "FingerprintLogError";
+            const string errorMessage = "Fingerprint operation failed";
+            const string stack = "FingerprintLogError: Fingerprint operation failed\n" +
+                "  at FingerprintRegression.Send @ https://example.invalid/fingerprint.js:12:34";
+
+            logger.Error(message, new() { { "_dd.error.fingerprint", "fingerprint-log-group" } },
+                new ErrorInfo(kind, errorMessage, stack));
+
+            var received = await MockServer.WaitFor(
+                select: snapshot => snapshot.Logs.Where(log => log.Message == message).ToList(),
+                until: logs => logs.Count >= 1);
+            Assert.AreEqual(1, received.Result.Count);
+            var log = received.Result.Single();
+            Assert.AreEqual("error", log.Status);
+            Assert.AreEqual(kind, log.ErrorKind);
+            Assert.AreEqual(errorMessage, log.ErrorMessage);
+            Assert.AreEqual(stack, log.ErrorStack);
         }
 
         public class TestLoggingMonoBehavior : MonoBehaviour, IMonoBehaviourTest

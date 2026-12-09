@@ -77,10 +77,10 @@ namespace Datadog.Unity.WebGL
             {
                 DdLogLevel.Debug => "debug",
                 DdLogLevel.Info => "info",
-                DdLogLevel.Notice => "warn",
+                DdLogLevel.Notice => "notice",
                 DdLogLevel.Warn => "warn",
                 DdLogLevel.Error => "error",
-                DdLogLevel.Critical => "error",
+                DdLogLevel.Critical => "critical",
                 _ => throw new ArgumentOutOfRangeException(nameof(level), level, null)
             };
         }
