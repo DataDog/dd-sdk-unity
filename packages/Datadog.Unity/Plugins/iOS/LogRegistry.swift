@@ -21,4 +21,10 @@ final class LogRegistry<Logger> {
         defer { lock.unlock() }
         return logs[id]
     }
+
+    func removeLogger(for id: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        logs.removeValue(forKey: id)
+    }
 }

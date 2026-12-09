@@ -10,7 +10,7 @@ using Datadog.Unity.Logs;
 
 namespace Datadog.Unity.WebGL
 {
-    internal class DatadogWebGLLogger : DdLogger
+    internal class DatadogWebGLLogger : BaseDdLogger
     {
         private readonly string _loggerId;
 
@@ -18,6 +18,15 @@ namespace Datadog.Unity.WebGL
             : base(logLevel, sampleRate)
         {
             _loggerId = loggerId;
+        }
+
+        protected override void DestroyLogger()
+        {
+            // WebGL runs managed finalizers on the player thread.
+            if (_loggerId != null)
+            {
+                DDLogs_DestroyLogger(_loggerId);
+            }
         }
 
         public override void AddTag(string tag, string value = null)
@@ -86,6 +95,9 @@ namespace Datadog.Unity.WebGL
         }
 
         #region External Javascript Methods
+
+        [DllImport("__Internal")]
+        private static extern void DDLogs_DestroyLogger(string loggerId);
 
         [DllImport("__Internal")]
         private static extern void DDLogs_Log(string loggerId, string message, string level, string errorKind,

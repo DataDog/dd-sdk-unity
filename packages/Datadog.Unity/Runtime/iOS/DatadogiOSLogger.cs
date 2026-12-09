@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace Datadog.Unity.iOS
 {
-    internal class DatadogiOSLogger : DdLogger
+    internal class DatadogiOSLogger : BaseDdLogger
     {
         private readonly string _loggerId;
         private readonly IDatadogPlatform _platform;
@@ -33,6 +33,14 @@ namespace Datadog.Unity.iOS
             }
 
             return null;
+        }
+
+        protected override void DestroyLogger()
+        {
+            if (_loggerId != null)
+            {
+                DatadogLoggingBridge.DatadogLogging_DestroyLogger(_loggerId);
+            }
         }
 
         internal override void PlatformLog(DdLogLevel level, string message, Dictionary<string, object> attributes = null, ErrorInfo error = null)
@@ -98,6 +106,9 @@ namespace Datadog.Unity.iOS
     {
         [DllImport("__Internal")]
         public static extern string DatadogLogging_CreateLogger(string optionsJson);
+
+        [DllImport("__Internal")]
+        public static extern void DatadogLogging_DestroyLogger(string loggerId);
 
         [DllImport("__Internal")]
         public static extern void DatadogLogging_Log(string loggerId, int logLevel, string message, string attributes, string errorInfo);
