@@ -191,12 +191,8 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual(errorInfo.Type, error.ErrorType);
             Assert.AreEqual(errorInfo.Message, error.Message);
 
-            // TODO(RUM-19988): Remove this gate when the Android SDK pin includes
-            // https://github.com/DataDog/dd-sdk-android/pull/4151.
-#if !UNITY_ANDROID
             var clockOffset = GetClockOffset(visit, viewStartedAt);
             Assert.That(error.Date, Is.EqualTo(stoppedAt + clockOffset).Within(100));
-#endif
             AssertAttributes(error, "failed", "network_error");
             return error;
         }

@@ -130,16 +130,10 @@ namespace Datadog.Unity.Editor
         /// <param name="lines">The complete set of lines parsed from a build.gradle file.</param>
         /// <param name="version">The dd-sdk-android version to declare for each artifact.</param>
         /// <param name="artifacts">The dd-sdk-android artifact IDs to declare, in order.</param>
-        /// <returns>The same set of lines with Datadog's dependency declarations spliced in, or unchanged if
-        /// already present or if no anchor line was found.</returns>
+        /// <returns>The same set of lines with Datadog's dependency declarations inserted or replaced, or unchanged
+        /// if no anchor line was found.</returns>
         public static string[] ApplyDatadogDependencies(string[] lines, string version, string[] artifacts)
         {
-            // Idempotent: if our markers are already present, assume a previous invocation already wrote them.
-            if (Array.IndexOf(lines, DatadogHeaderText) != -1)
-            {
-                return lines;
-            }
-
             // Locate the anchor line; abort silently if it's not present.
             int anchorIndex = Array.FindIndex(lines, l => l.Contains(DependenciesAnchorFragment));
             if (anchorIndex == -1)
@@ -158,6 +152,18 @@ namespace Datadog.Unity.Editor
             }
 
             block.Add(DatadogFooterText);
+
+            int headerIndex = Array.IndexOf(lines, DatadogHeaderText);
+            if (headerIndex != -1)
+            {
+                int footerIndex = Array.IndexOf(lines, DatadogFooterText, headerIndex + 1);
+                if (footerIndex == -1)
+                {
+                    throw new BuildFailedException($"Datadog: missing '{DatadogFooterText}' in build.gradle.");
+                }
+
+                return lines.Take(headerIndex).Concat(block).Concat(lines.Skip(footerIndex + 1)).ToArray();
+            }
 
             return lines.Take(anchorIndex + 1).Concat(block).Concat(lines.Skip(anchorIndex + 1)).ToArray();
         }
