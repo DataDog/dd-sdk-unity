@@ -1,0 +1,137 @@
+// Unless explicitly stated otherwise all files in this repository are licensed under the Apache License Version 2.0.
+// This product includes software developed at Datadog (https://www.datadoghq.com/).
+// Copyright 2026-Present Datadog, Inc.
+
+using System;
+using System.Collections.Generic;
+using Datadog.Unity.Rum;
+
+namespace Datadog.Unity.Desktop
+{
+    internal sealed partial class DatadogDesktopRum : DdNoOpRum, IDdRumInternal, IDisposable
+    {
+        private readonly object _lock = new();
+        private IntPtr _rum;
+
+        internal DatadogDesktopRumContextProvider ContextProvider { get; }
+
+        internal DatadogDesktopRum(IntPtr core, DatadogConfigurationOptions options)
+        {
+            ContextProvider = new DatadogDesktopRumContextProvider();
+            var configuration = IntPtr.Zero;
+            try
+            {
+                configuration = DatadogNative.CreateRumConfiguration(options.RumApplicationId);
+                if (configuration == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("Failed to create the native Datadog RUM configuration.");
+                }
+
+                DatadogNative.SetRumSessionSampleRate(configuration, options.SessionSampleRate);
+                ContextProvider.Configure(configuration);
+                _rum = DatadogNative.InitRum(core, configuration);
+                if (_rum == IntPtr.Zero)
+                {
+                    throw new InvalidOperationException("Failed to register the native Datadog RUM feature.");
+                }
+            }
+            catch
+            {
+                ContextProvider.Dispose();
+                throw;
+            }
+            finally
+            {
+                if (configuration != IntPtr.Zero)
+                {
+                    DatadogNative.DestroyRumConfiguration(configuration);
+                }
+            }
+        }
+
+        public new void StartView(string key, string name = null, Dictionary<string, object> attributes = null)
+        {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.StartRumView(_rum, key, name ?? key, ref nativeAttributes.Value);
+            }
+        }
+
+        public new void StopView(string key, Dictionary<string, object> attributes = null)
+        {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.StopRumView(_rum, key, ref nativeAttributes.Value);
+            }
+        }
+
+        public new void AddAttribute(string key, object value)
+        {
+            using var nativeValue = new DatadogNativeAttribute(value);
+            lock (_lock)
+            {
+                DatadogNative.AddRumAttribute(_rum, key, ref nativeValue.Value);
+            }
+        }
+
+        public new void RemoveAttribute(string key)
+        {
+            lock (_lock)
+            {
+                DatadogNative.RemoveRumAttribute(_rum, key);
+            }
+        }
+
+        public new void AddFeatureFlagEvaluation(string key, object value)
+        {
+            using var nativeValue = new DatadogNativeAttribute(value);
+            lock (_lock)
+            {
+                DatadogNative.AddRumFeatureFlagEvaluation(_rum, key, ref nativeValue.Value);
+            }
+        }
+
+        public new void StopSession()
+        {
+            lock (_lock)
+            {
+                DatadogNative.StopRumSession(_rum);
+            }
+        }
+
+        private static DatadogNativeAttribute CreateEventAttributes(Dictionary<string, object> attributes)
+        {
+            if (attributes == null || !attributes.ContainsKey(DdRumProcessor.DdRumTimestampAttribute))
+            {
+                return new DatadogNativeAttribute(attributes);
+            }
+
+            // The passthrough worker calls native synchronously; C++ records its own event time.
+            var eventAttributes = new Dictionary<string, object>(attributes);
+            eventAttributes.Remove(DdRumProcessor.DdRumTimestampAttribute);
+            return new DatadogNativeAttribute(eventAttributes);
+        }
+
+        internal void Shutdown(IntPtr core)
+        {
+            lock (_lock)
+            {
+                DatadogNative.StopCore(core);
+                Dispose();
+            }
+        }
+
+        // The owning platform must stop the core before releasing the RUM feature.
+        public void Dispose()
+        {
+            lock (_lock)
+            {
+                DatadogNative.DestroyRum(_rum);
+                _rum = IntPtr.Zero;
+                ContextProvider.Dispose();
+            }
+        }
+    }
+}
