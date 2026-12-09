@@ -73,11 +73,27 @@ namespace Datadog.Unity.Tests.Integration
             Assert.AreEqual(1, received.Result.Count);
         }
 
+        [Test]
+        [Category("integration")]
+        public async Task CollectingLoggerRemovesItsBridgeEntry()
+        {
+            var options = new DatadogLoggingOptions { Name = Guid.NewGuid().ToString() };
+            DatadogSdk.Instance.CreateLogger(options);
+            Assert.AreEqual(1, DDTests_CountLoggers(options.Name));
+
+            // WebGL defers collection and finalization until the player loop can return.
+            GC.Collect();
+            await AsyncTestHelpers.WaitUntil(() => DDTests_CountLoggers(options.Name) == 0);
+        }
+
         [DllImport("__Internal")]
         private static extern void DDTests_SetRumBridgeFailure(bool enabled);
 
         [DllImport("__Internal")]
         private static extern void DDTests_SetLogsBridgeFailure(bool enabled);
+
+        [DllImport("__Internal")]
+        private static extern int DDTests_CountLoggers(string name);
     }
 }
 #endif

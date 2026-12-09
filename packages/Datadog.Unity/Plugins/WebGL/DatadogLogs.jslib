@@ -62,6 +62,14 @@ let ddLogsLib = {
         });
     },
 
+    DDLogs_DestroyLogger: function(loggerId) {
+        return ddUnitySafeCall('DDLogs_DestroyLogger', () => {
+            if (this._activeLoggers) {
+                delete this._activeLoggers[UTF8ToString(loggerId)];
+            }
+        });
+    },
+
     DDLogs_AddGlobalAttributes: function(attributes) {
         return ddUnitySafeCall('DDLogs_AddGlobalAttributes', () => {
             let attributesStr = UTF8ToString(attributes);

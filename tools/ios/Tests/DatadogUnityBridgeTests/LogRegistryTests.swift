@@ -25,7 +25,28 @@ final class LogRegistryTests: XCTestCase {
         XCTAssertNil(LogRegistry<TestLogger>().logger(for: "unknown"))
     }
 
-    func testConcurrentRegistrationAndLookup() {
+    func testRemovalReleasesOnlyTheRemovedLogger() {
+        let registry = LogRegistry<TestLogger>()
+        weak var removedLogger: TestLogger?
+        let removedID: String
+        do {
+            let logger = TestLogger()
+            removedLogger = logger
+            removedID = registry.register(logger)
+        }
+        let remaining = TestLogger()
+        let remainingID = registry.register(remaining)
+
+        XCTAssertNotNil(removedLogger)
+        registry.removeLogger(for: removedID)
+        registry.removeLogger(for: removedID)
+
+        XCTAssertNil(removedLogger)
+        XCTAssertNil(registry.logger(for: removedID))
+        XCTAssertTrue(registry.logger(for: remainingID) === remaining)
+    }
+
+    func testConcurrentRegistrationRemovalAndLookup() {
         let registry = LogRegistry<TestLogger>()
         let original = TestLogger()
         let originalID = registry.register(original)
@@ -50,6 +71,7 @@ final class LogRegistryTests: XCTestCase {
             let logger = TestLogger()
             let id = registry.register(logger)
             XCTAssertTrue(registry.logger(for: id) === logger)
+            registry.removeLogger(for: id)
         }
         XCTAssertEqual(reads.wait(timeout: .now() + 30), .success)
     }

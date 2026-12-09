@@ -27,5 +27,13 @@ mergeInto(LibraryManager.library, {
             this._activeLoggers = this._datadogTestLoggers;
             delete this._datadogTestLoggers;
         }
+    },
+
+    DDTests_CountLoggers: function(name) {
+        const loggerName = UTF8ToString(name);
+        return Object.values(this._activeLoggers).filter(function(logger) {
+            const context = logger.getContext();
+            return context.logger && context.logger.name === loggerName;
+        }).length;
     }
 });

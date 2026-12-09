@@ -69,6 +69,13 @@ func DatadogLogging_CreateLogger(jsonLoggingOptions: UnsafeMutablePointer<CChar>
     return nil
 }
 
+@_cdecl("DatadogLogging_DestroyLogger")
+func DatadogLogging_DestroyLogger(logId: UnsafeMutablePointer<CChar>?) {
+    if let id = decodeCString(cString: logId) {
+        logRegistry.removeLogger(for: id)
+    }
+}
+
 @_cdecl("DatadogLogging_Log")
 func DatadogLogging_Log(
     logId: UnsafeMutablePointer<CChar>?,
