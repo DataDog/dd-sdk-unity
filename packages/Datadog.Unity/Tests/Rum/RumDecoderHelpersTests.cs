@@ -70,6 +70,43 @@ namespace Datadog.Unity.Rum.Tests
         }
 
         [Test]
+        public void TraceAttributesReadDottedAndNestedFieldsWithoutChangingPayload()
+        {
+            var payloads = new[]
+            {
+                JObject.Parse(@"{ '_dd': { 'trace_id': 'trace', 'span_id': 'span', 'rule_psr': 0 } }"),
+                JObject.Parse(@"{ '_dd.trace_id': 'trace', '_dd.span_id': 'span', '_dd.rule_psr': 0 }"),
+                JObject.Parse(@"{ 'context': { '_dd': { 'trace_id': 'trace', 'span_id': 'span', 'rule_psr': 0 } } }"),
+                JObject.Parse(@"{ 'context': { '_dd.trace_id': 'trace', '_dd.span_id': 'span', '_dd.rule_psr': 0 } }"),
+                JObject.Parse(@"{ '_dd': null, 'context': { '_dd.trace_id': 'trace', '_dd.span_id': 'span', '_dd.rule_psr': 0 } }"),
+            };
+
+            foreach (var payload in payloads)
+            {
+                var original = payload.DeepClone();
+                var resource = new RumResourceEventDecoder(payload);
+                Assert.AreEqual("trace", resource.GetAttribute<string>("_dd.trace_id"));
+                Assert.AreEqual("span", resource.GetAttribute<string>("_dd.span_id"));
+                Assert.AreEqual(0.0, resource.GetAttribute<double?>("_dd.rule_psr"));
+                Assert.IsNotNull(resource.GetAttribute<JToken>("_dd.rule_psr"));
+                Assert.IsNull(resource.GetAttribute<string>("_dd.missing"));
+                Assert.IsTrue(JToken.DeepEquals(original, payload));
+            }
+
+            foreach (var payload in new[]
+            {
+                new JObject(),
+                JObject.Parse(@"{ '_dd': null }"),
+                JObject.Parse(@"{ '_dd': {}, 'context': { '_dd': null } }"),
+            })
+            {
+                var empty = new RumResourceEventDecoder(payload);
+                Assert.IsNull(empty.GetAttribute<string>("_dd.trace_id"));
+                Assert.IsNull(empty.GetAttribute<double?>("_dd.rule_psr"));
+            }
+        }
+
+        [Test]
         public void ViewUpdateClosesViewAndPreservesUnchangedFields()
         {
             var baseline = View();

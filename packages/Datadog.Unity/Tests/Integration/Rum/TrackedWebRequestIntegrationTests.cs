@@ -78,14 +78,21 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
             // Integration settings capture the default headers plus x-request-id, etag and x-api-key, which is
             // sensitive and must be dropped
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            // TODO(RUM-18133): Assert captured headers once C++ exposes resource header APIs.
+            Assert.IsNull(resource.RequestHeaders);
+            Assert.IsNull(resource.ResponseHeaders);
+            Assert.IsNull(resource.GetAttribute<JToken>(ResourceHeaderFilter.RequestHeadersAttribute));
+            Assert.IsNull(resource.GetAttribute<JToken>(ResourceHeaderFilter.ResponseHeadersAttribute));
+#else
             var requestHeaders = resource.RequestHeaders;
-            Assert.IsNotNull(requestHeaders, "resource.request.headers is missing");
+            var responseHeaders = resource.ResponseHeaders;
+            Assert.IsNotNull(requestHeaders, "Captured request headers are missing");
             Assert.AreEqual("no-cache", requestHeaders["cache-control"]?.Value<string>());
             Assert.AreEqual("request-abc", requestHeaders["x-request-id"]?.Value<string>());
             Assert.IsNull(requestHeaders["x-api-key"], "Sensitive request headers must not be captured");
 
-            var responseHeaders = resource.ResponseHeaders;
-            Assert.IsNotNull(responseHeaders, "resource.response.headers is missing");
+            Assert.IsNotNull(responseHeaders, "Captured response headers are missing");
             Assert.AreEqual("\"poc-etag\"", responseHeaders["etag"]?.Value<string>());
             Assert.AreEqual("response-abc", responseHeaders["x-request-id"]?.Value<string>());
             Assert.IsNotNull(responseHeaders["content-type"]);
@@ -94,6 +101,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             {
                 Assert.AreEqual(header.Name.ToLowerInvariant(), header.Name, "Header keys must be lowercased");
             }
+#endif
         }
 
         private static string StartScenarioView()
