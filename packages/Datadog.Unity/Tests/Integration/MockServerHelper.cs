@@ -127,7 +127,8 @@ namespace Datadog.Unity.Tests.Integration
             TimeSpan remaining;
             while ((remaining = duration - clock.Elapsed) > TimeSpan.Zero)
             {
-                snapshot = await ReadSnapshot(remaining);
+                // An absence window limits observation time, not the final in-flight HTTP read.
+                snapshot = await ReadSnapshot(expectsResults ? remaining : null);
                 var value = select(snapshot);
                 var ready = until(value);
                 if (!expectsResults && !ready)
