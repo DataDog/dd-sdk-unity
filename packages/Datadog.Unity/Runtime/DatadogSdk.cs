@@ -476,6 +476,7 @@ namespace Datadog.Unity
             var contextProvider = _rumContextProvider;
             var logHandler = _logHandler;
             var worker = _worker;
+            var platform = _platform;
             var runtimeOptions = _runtimeOptions;
             _performanceTrackerObject = null;
             _rumContextProvider = null;
@@ -495,6 +496,7 @@ namespace Datadog.Unity
             Release(() => contextProvider?.Dispose());
             Release(() => logHandler?.Detach());
             Release(() => worker?.Stop());
+            Release(() => (platform as IDisposable)?.Dispose());
             Release(() =>
             {
                 if (runtimeOptions != null)
