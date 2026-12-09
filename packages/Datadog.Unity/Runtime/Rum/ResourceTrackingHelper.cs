@@ -48,8 +48,9 @@ namespace Datadog.Unity.Rum
 
         /// <summary>
         /// Generates a new <see cref="TraceContext"/> for an outgoing HTTP request.
-        /// On Android and iOS, sampling uses the latest published session identity and the combined
-        /// session and trace rates. Otherwise, sampling uses the trace ID and configured trace rate.
+        /// Sampling uses the latest published RUM session identity and the combined session
+        /// and trace rates, so requests in that session share a sampling decision. Without
+        /// a session snapshot, sampling uses the request's trace ID and configured trace rate.
         /// </summary>
         public TraceContext GenerateTraceContext()
         {

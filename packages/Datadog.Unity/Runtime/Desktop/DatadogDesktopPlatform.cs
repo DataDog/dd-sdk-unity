@@ -19,6 +19,7 @@ namespace Datadog.Unity.Desktop
         private readonly object _lifecycleLock = new();
         private IntPtr _core;
         private IntPtr _logging;
+        private DatadogDesktopRum _rum;
 
         ~DatadogDesktopPlatform()
         {
@@ -43,7 +44,26 @@ namespace Datadog.Unity.Desktop
 
                 try
                 {
-                    InitializeNative(options);
+                    InitializeCore(options);
+                    _logging = DatadogNative.InitLogging(_core);
+                    if (_logging == IntPtr.Zero)
+                    {
+                        throw new InvalidOperationException("Failed to register the native Datadog Logs feature.");
+                    }
+
+                    if (options.RumEnabled)
+                    {
+                        try
+                        {
+                            _rum = new DatadogDesktopRum(_core, options);
+                        }
+                        catch (Exception exception)
+                        {
+                            DatadogSdk.Instance.InternalLogger.Log(DdLogLevel.Error,
+                                $"Datadog desktop RUM was disabled because initialization failed. {exception.Message}");
+                        }
+                    }
+
                     if (!DatadogNative.StartCore(_core))
                     {
                         throw new InvalidOperationException("Failed to start the native Datadog SDK core.");
@@ -57,7 +77,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        private void InitializeNative(DatadogConfigurationOptions options)
+        private void InitializeCore(DatadogConfigurationOptions options)
         {
             var serviceName = options.ServiceName;
             if (string.IsNullOrEmpty(serviceName))
@@ -106,12 +126,6 @@ namespace Datadog.Unity.Desktop
             {
                 throw new InvalidOperationException("Failed to create the native Datadog SDK core.");
             }
-
-            _logging = DatadogNative.InitLogging(_core);
-            if (_logging == IntPtr.Zero)
-            {
-                throw new InvalidOperationException("Failed to register the native Datadog Logs feature.");
-            }
         }
 
         public void SetTrackingConsent(TrackingConsent trackingConsent)
@@ -132,7 +146,8 @@ namespace Datadog.Unity.Desktop
                     return;
                 }
 
-                DatadogNative.StopCore(_core);
+                _rum?.Dispose();
+                _rum = null;
                 DatadogNative.DestroyLogging(_logging);
                 _logging = IntPtr.Zero;
                 DatadogNative.DestroyCore(_core);
@@ -194,9 +209,31 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public IDdRumInternal InitRum(DatadogConfigurationOptions options) => new DdNoOpRum();
+        public IDdRumInternal InitRum(DatadogConfigurationOptions options)
+        {
+            lock (_lifecycleLock)
+            {
+                if (_rum != null)
+                {
+                    return _rum;
+                }
 
-        public IRumContextProvider CreateRumContextProvider() => NoOpRumContextProvider.Instance;
+                return new DdNoOpRum();
+            }
+        }
+
+        public IRumContextProvider CreateRumContextProvider()
+        {
+            lock (_lifecycleLock)
+            {
+                if (_rum != null)
+                {
+                    return _rum.ContextProvider;
+                }
+
+                return NoOpRumContextProvider.Instance;
+            }
+        }
 
         public string GetNativeStack(Exception error) => string.Empty;
 

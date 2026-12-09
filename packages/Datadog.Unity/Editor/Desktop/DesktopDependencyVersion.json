@@ -1,10 +1,11 @@
 {
-  "version": "0.10.0",
+  "version": "0.11.0",
   "artifacts": {
     "windows": {
       "name": "ddsdkcpp-v{version}-windows-x64-msvc143-md-shared-release.zip",
-      "sha256": "2776facaa05ff13ec485071c7b105592a58799ff9340fea021e77c28fd262a60",
+      "sha256": "953303982ac6a0f156ecba5f3ec0930a3af24ae8c0095377747334f14d0567da",
       "destination": "Plugins/Desktop/SDK/Windows",
+      "strip_prefix": "ddsdkcpp-v{version}-windows-x64-msvc143-md-shared-release",
       "files": {
         "ddsdkcpp.dll": "bin/ddsdkcpp.dll",
         "ddsdkcpp.pdb": "bin/ddsdkcpp.pdb",
@@ -12,34 +13,33 @@
         "NOTICE.txt": "NOTICE",
         "licenses/date.txt": "licenses/date.txt",
         "licenses/unicode-cldr.txt": "licenses/unicode-cldr.txt"
-      },
-      "strip_prefix": "ddsdkcpp-v{version}-windows-x64-msvc143-md-shared-release"
+      }
     },
     "linux": {
       "name": "ddsdkcpp-v{version}-linux-x64-clang-libstdc++-shared-release.zip",
-      "sha256": "738485d90027b4879f57af501cff8b918fc66a78a90f1ac780beb6dd1f4e6cf4",
+      "sha256": "462b0387b35abb2497eb20c44c93ec5381b653f9e89e866b2f58511fe6d5f60f",
       "destination": "Plugins/Desktop/SDK/Linux",
+      "strip_prefix": "ddsdkcpp-v{version}-linux-x64-clang-libstdc++-shared-release",
       "files": {
         "libddsdkcpp.so": "lib/libddsdkcpp.so",
         "libddsdkcpp.so.debug": "lib/libddsdkcpp.so.debug",
         "LICENSE.md": "LICENSE.md",
         "NOTICE": "NOTICE",
         "licenses/date.txt": "licenses/date.txt"
-      },
-      "strip_prefix": "ddsdkcpp-v{version}-linux-x64-clang-libstdc++-shared-release"
+      }
     },
     "macos": {
       "name": "ddsdkcpp-v{version}-macos-universal-clang-libc++-shared-release.zip",
-      "sha256": "e68033729c410df84536cea89a3d5c843b9efda72cba021cef258319244163ef",
+      "sha256": "ff2508cbdfb1ad6677251bcc47c1f5926aed86af36e0fb815e7521196efbb2c4",
       "destination": "Plugins/Desktop/SDK/macOS",
+      "strip_prefix": "ddsdkcpp-v{version}-macos-universal-clang-libc++-shared-release",
       "files": {
         "libddsdkcpp.dylib": "lib/libddsdkcpp.dylib",
         "libddsdkcpp.dylib.dSYM": "lib/libddsdkcpp.dylib.dSYM",
         "LICENSE.md": "LICENSE.md",
         "NOTICE": "NOTICE",
         "licenses/date.txt": "licenses/date.txt"
-      },
-      "strip_prefix": "ddsdkcpp-v{version}-macos-universal-clang-libc++-shared-release"
+      }
     }
   }
 }

@@ -53,7 +53,7 @@ namespace Datadog.Unity.Tests.Integration
                 settings.ForwardUnityLogs = true;
                 settings.RemoteLogThreshold = LogType.Log;
                 settings.RumEnabled = true;
-                settings.RumApplicationId = "fake-rum-application-id";
+                settings.RumApplicationId = "00000000-0000-0000-0000-000000000001";
                 settings.AutomaticSceneTracking = true;
                 settings.SessionSampleRate = 100;
                 settings.TraceSampleRate = 100;
