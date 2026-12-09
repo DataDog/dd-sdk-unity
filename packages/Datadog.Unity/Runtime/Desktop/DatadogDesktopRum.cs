@@ -85,14 +85,29 @@ namespace Datadog.Unity.Desktop
 
         public void AddAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.AddRumAction(_rum, ToNativeActionType(type), name, ref nativeAttributes.Value);
+            }
         }
 
         public void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.StartRumAction(_rum, ToNativeActionType(type), name, ref nativeAttributes.Value);
+            }
         }
 
         public void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.StopRumAction(_rum, ToNativeActionType(type), name, ref nativeAttributes.Value);
+            }
         }
 
         public void AddError(ErrorInfo error, RumErrorSource source, Dictionary<string, object> attributes = null)
@@ -115,6 +130,18 @@ namespace Datadog.Unity.Desktop
 
         public void StopResourceWithError(string key, ErrorInfo error, Dictionary<string, object> attributes = null)
         {
+        }
+
+        private static DatadogNative.RumActionType ToNativeActionType(RumUserActionType type)
+        {
+            return type switch
+            {
+                RumUserActionType.Tap => DatadogNative.RumActionType.Tap,
+                RumUserActionType.Click => DatadogNative.RumActionType.Click,
+                RumUserActionType.Scroll => DatadogNative.RumActionType.Scroll,
+                RumUserActionType.Swipe => DatadogNative.RumActionType.Swipe,
+                _ => DatadogNative.RumActionType.Custom,
+            };
         }
 
         private static DatadogNativeAttribute CreateEventAttributes(Dictionary<string, object> attributes)

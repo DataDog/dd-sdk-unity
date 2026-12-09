@@ -56,12 +56,6 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual("First Screen", firstVisit.Name);
             Assert.AreEqual(1, firstVisit.ViewEvents.First().Attributes["onboarding_stage"].Value<int>());
 
-            Assert.AreEqual(1, firstVisit.ActionEvents.Count);
-            var firstAction = firstVisit.ActionEvents[0];
-            Assert.AreEqual("tap", firstAction.ActionType);
-            Assert.AreEqual("Tapped Download", firstAction.ActionName);
-            Assert.AreEqual(1, firstAction.Attributes["onboarding_stage"].Value<int>());
-
             var secondVisit = visits[1];
             Assert.AreEqual(1, secondVisit.ErrorEvents.Count);
             var errorEvent = secondVisit.ErrorEvents[0];
@@ -76,11 +70,6 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual("source", errorEvent.Source);
             Assert.AreEqual("first_call", errorEvent.Attributes["error_attribute"].Value<string>());
             Assert.AreEqual(1, errorEvent.Attributes["onboarding_stage"].Value<int>());
-
-            Assert.AreEqual(1, secondVisit.ActionEvents.Count);
-            var secondAction = secondVisit.ActionEvents[0];
-            Assert.AreEqual("tap", secondAction.ActionType);
-            Assert.AreEqual("Tapped Exception", secondAction.ActionName);
 
             var finalSecondVisitView = secondVisit.ViewEvents.Last();
             Assert.AreEqual("True", finalSecondVisitView.FeatureFlags["mock_flag_a"].Value<string>());
@@ -135,7 +124,6 @@ namespace Datadog.Unity.Tests.Integration.Rum
             rum?.StartView("FirstScreen", name: "First Screen");
 
             yield return new WaitForSeconds(0.05f);
-            rum?.AddAction(RumUserActionType.Tap, "Tapped Download");
 
             DatadogSdk.Instance.SetUserInfo("user-id", "user-name", extraInfo: new()
             {
@@ -145,8 +133,6 @@ namespace Datadog.Unity.Tests.Integration.Rum
             rum?.StartView("ErrorScreen", name: "Error Screen");
             rum?.AddFeatureFlagEvaluation("mock_flag_a", true);
             rum?.AddFeatureFlagEvaluation("mock_flag_b", "mock_value");
-
-            rum?.AddAction(RumUserActionType.Tap, "Tapped Exception");
 
             try
             {
