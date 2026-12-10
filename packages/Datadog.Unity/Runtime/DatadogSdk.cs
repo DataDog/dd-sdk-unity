@@ -15,6 +15,14 @@ using UnityEngine.SceneManagement;
 
 namespace Datadog.Unity
 {
+    /// <summary>
+    /// Provides access to Datadog SDK initialization, logging, and RUM.
+    /// </summary>
+    /// <remarks>
+    /// Application code must call Datadog SDK APIs only from Unity's main thread, including
+    /// calls on logger and RUM instances obtained from this class. The SDK manages its
+    /// background processing internally.
+    /// </remarks>
     public partial class DatadogSdk
     {
         public static readonly DatadogSdk Instance = new();
