@@ -17,9 +17,11 @@ namespace Datadog.Unity.Desktop
         public static void InitializeDatadog()
         {
 #if UNITY_STANDALONE_WIN
-            if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture !=
-                System.Runtime.InteropServices.Architecture.X64)
+            var processArchitecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+            if (processArchitecture != System.Runtime.InteropServices.Architecture.X64)
             {
+                Debug.LogWarning($"[Datadog] Windows {processArchitecture} is not supported. " +
+                    "The Datadog SDK is disabled; use a Windows x64 build to enable it.");
                 return;
             }
 #endif
