@@ -20,13 +20,14 @@ namespace Datadog.Unity
         internal DatadogConfigurationOptions RuntimeOptions => _runtimeOptions;
 
         /// <summary>
-        /// Initializes the SDK on the Unity main thread using a copy of the settings asset.
+        /// Initializes the SDK using a copy of the settings asset.
         /// The asset's configuration script runs before <paramref name="configure"/>.
         /// Disable Automatically Initialize in Datadog settings to control startup timing.
         /// Call from AfterAssembliesLoaded or later, after platform registration has completed.
         /// Activity before initialization is not monitored.
         /// </summary>
         /// <remarks>
+        /// Must be called from Unity's main thread.
         /// Callbacks run synchronously and cannot change build settings such as symbol output.
         /// A disabled settings asset keeps SDK integration disabled. Duplicate calls log a warning
         /// and preserve the active SDK. Configuration callback failures are logged and leave

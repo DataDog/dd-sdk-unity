@@ -121,6 +121,9 @@ namespace Datadog.Unity.Flags
         /// Creates a flags client for the given name. Returns a <see cref="NoopFlagsClient"/>
         /// if the SDK has not been enabled yet.
         /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public IFlagsClient CreateClient(string name = FlagsClient.DefaultName)
         {
             if (!_isEnabled)

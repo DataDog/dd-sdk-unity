@@ -17,6 +17,9 @@ namespace Datadog.Unity.Rum
     {
         private readonly UnityWebRequest _innerRequest;
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest()
         {
             _innerRequest = new UnityWebRequest();
@@ -39,31 +42,49 @@ namespace Datadog.Unity.Rum
             _innerRequest = webRequest;
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(string url)
             : this(new UnityWebRequest(url))
         {
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(Uri uri)
             : this(new UnityWebRequest(uri))
         {
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(string url, string method)
             : this(new UnityWebRequest(url, method))
         {
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(Uri uri, string method)
             : this(new UnityWebRequest(uri, method))
         {
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(string url, string method, DownloadHandler downloadHandler, UploadHandler uploadHandler)
             : this(new UnityWebRequest(url, method, downloadHandler, uploadHandler))
         {
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public DatadogTrackedWebRequest(Uri uri, string method, DownloadHandler downloadHandler, UploadHandler uploadHandler)
             : this(new UnityWebRequest(uri, method, downloadHandler, uploadHandler))
         {
@@ -71,6 +92,9 @@ namespace Datadog.Unity.Rum
 
         public UnityWebRequest innerRequest => _innerRequest;
 
+        /// <remarks>
+        /// Must be set from Unity's main thread.
+        /// </remarks>
         public CertificateHandler certificateHandler
         {
             get => _innerRequest.certificateHandler;
@@ -95,66 +119,117 @@ namespace Datadog.Unity.Rum
             set => _innerRequest.disposeUploadHandlerOnDispose = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public ulong downloadedBytes => _innerRequest.downloadedBytes;
 
+        /// <remarks>
+        /// Must be set from Unity's main thread.
+        /// </remarks>
         public DownloadHandler downloadHandler
         {
             get => _innerRequest.downloadHandler;
             set => _innerRequest.downloadHandler = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public float downloadProgress => _innerRequest.downloadProgress;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public string error => _innerRequest.error;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public bool isDone => _innerRequest.isDone;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public bool isModifiable => _innerRequest.isModifiable;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public string method
         {
             get => _innerRequest.method;
             set => _innerRequest.method = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public int redirectLimit
         {
             get => _innerRequest.redirectLimit;
             set => _innerRequest.redirectLimit = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public long responseCode => _innerRequest.responseCode;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public UnityWebRequest.Result result => _innerRequest.result;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public int timeout
         {
             get => _innerRequest.timeout;
             set => _innerRequest.timeout = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public ulong uploadedBytes => _innerRequest.uploadedBytes;
 
+        /// <remarks>
+        /// Must be set from Unity's main thread.
+        /// </remarks>
         public UploadHandler uploadHandler
         {
             get => _innerRequest.uploadHandler;
             set => _innerRequest.uploadHandler = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public float uploadProgress => _innerRequest.uploadProgress;
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public string url
         {
             get => _innerRequest.url;
             set => _innerRequest.url = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public Uri uri
         {
             get => _innerRequest.uri;
             set => _innerRequest.uri = value;
         }
 
+        /// <remarks>
+        /// Must be accessed from Unity's main thread.
+        /// </remarks>
         public bool useHttpContinue
         {
             get => _innerRequest.useHttpContinue;
@@ -166,6 +241,9 @@ namespace Datadog.Unity.Rum
             _innerRequest.Abort();
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
 #if UNITY_WEBGL
@@ -324,16 +402,25 @@ namespace Datadog.Unity.Rum
             return attributes.Count > 0 ? attributes : null;
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public string GetRequestHeader(string name)
         {
             return _innerRequest.GetRequestHeader(name);
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public void SetRequestHeader(string name, string value)
         {
             _innerRequest.SetRequestHeader(name, value);
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public string GetResponseHeader(string name)
         {
             return _innerRequest.GetResponseHeader(name);
@@ -345,50 +432,81 @@ namespace Datadog.Unity.Rum
             GC.SuppressFinalize(this);
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Delete(string url)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Delete(url));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Delete(Uri uri)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Delete(uri));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Get(string url)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Get(url));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Get(Uri uri)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Get(uri));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Head(string url)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Head(url));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Head(Uri uri)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Head(uri));
         }
+
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Post(string url, string postData, string contentType)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Post(url, postData, contentType));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest Post(Uri uri, string postData, string contentType)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.Post(uri, postData, contentType));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest PostWwwForm(string url, string form)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.PostWwwForm(url, form));
         }
 
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         public static DatadogTrackedWebRequest PostWwwForm(Uri uri, string form)
         {
             return new DatadogTrackedWebRequest(UnityWebRequest.PostWwwForm(uri, form));
