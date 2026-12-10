@@ -106,6 +106,32 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
         [Test]
         [Category("integration")]
+        public async Task StopResourceWithOmittedStatusAndSize()
+        {
+            var viewKey = StartView(out _);
+            var rum = DatadogSdk.Instance.Rum;
+            var key = $"{viewKey}-optional-status";
+            var url = $"https://resource.invalid/{key}";
+            rum.StartResource(key, RumHttpMethod.Get, url);
+            rum.StopResource(key, RumResourceType.Image);
+
+            RumScenario.CloseView(viewKey);
+            var received = await MockServer.WaitForClosedView(viewKey, value => value.ResourceEvents.Count >= 1);
+            var resource = received.Result.ResourceEvents.Single(value => value.Url == url).rumEvent["resource"];
+
+#if UNITY_IOS
+            // The iOS SDK turns the bridge's nil status and size into zero when it builds the event.
+            Assert.That(resource["status_code"]?.Value<long>(), Is.EqualTo(0L));
+            Assert.That(resource["size"]?.Value<long>(), Is.EqualTo(0L));
+#else
+            // The Android, Browser, and C++ SDKs omit these fields when no values are supplied.
+            Assert.That(resource["status_code"], Is.Null);
+            Assert.That(resource["size"], Is.Null);
+#endif
+        }
+
+        [Test]
+        [Category("integration")]
         public async Task StopResourceWithError()
         {
             var errorInfo = new ErrorInfo("ResourceLoadError", "Resource request failed");
