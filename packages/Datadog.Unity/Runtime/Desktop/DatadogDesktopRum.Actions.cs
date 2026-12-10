@@ -9,7 +9,7 @@ namespace Datadog.Unity.Desktop
 {
     internal sealed partial class DatadogDesktopRum
     {
-        public new void AddAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
+        public void AddAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             using var nativeAttributes = CreateEventAttributes(attributes);
             lock (_lock)
@@ -18,7 +18,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
+        public void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             using var nativeAttributes = CreateEventAttributes(attributes);
             lock (_lock)
@@ -27,7 +27,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
+        public void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
             using var nativeAttributes = CreateEventAttributes(attributes);
             lock (_lock)

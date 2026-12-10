@@ -8,7 +8,7 @@ using Datadog.Unity.Rum;
 
 namespace Datadog.Unity.Desktop
 {
-    internal sealed partial class DatadogDesktopRum : DdNoOpRum, IDdRumInternal, IDisposable
+    internal sealed partial class DatadogDesktopRum : IDdRumInternal, IDisposable
     {
         private readonly object _lock = new();
         private IntPtr _rum;
@@ -49,7 +49,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void StartView(string key, string name = null, Dictionary<string, object> attributes = null)
+        public void StartView(string key, string name = null, Dictionary<string, object> attributes = null)
         {
             using var nativeAttributes = CreateEventAttributes(attributes);
             lock (_lock)
@@ -58,7 +58,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void StopView(string key, Dictionary<string, object> attributes = null)
+        public void StopView(string key, Dictionary<string, object> attributes = null)
         {
             using var nativeAttributes = CreateEventAttributes(attributes);
             lock (_lock)
@@ -67,7 +67,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void AddAttribute(string key, object value)
+        public void AddAttribute(string key, object value)
         {
             using var nativeValue = new DatadogNativeAttribute(value);
             lock (_lock)
@@ -76,7 +76,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void RemoveAttribute(string key)
+        public void RemoveAttribute(string key)
         {
             lock (_lock)
             {
@@ -84,7 +84,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void AddFeatureFlagEvaluation(string key, object value)
+        public void AddFeatureFlagEvaluation(string key, object value)
         {
             using var nativeValue = new DatadogNativeAttribute(value);
             lock (_lock)
@@ -93,7 +93,7 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public new void StopSession()
+        public void StopSession()
         {
             lock (_lock)
             {
@@ -112,6 +112,11 @@ namespace Datadog.Unity.Desktop
             var eventAttributes = new Dictionary<string, object>(attributes);
             eventAttributes.Remove(DdRumProcessor.DdRumTimestampAttribute);
             return new DatadogNativeAttribute(eventAttributes);
+        }
+
+        public void UpdateExternalRefreshRate(double frameTimeSeconds)
+        {
+            // C++ 0.11 has no API for external frame-time samples.
         }
 
         internal void Shutdown(IntPtr core)
