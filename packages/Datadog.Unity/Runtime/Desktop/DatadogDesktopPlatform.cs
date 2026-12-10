@@ -147,7 +147,7 @@ namespace Datadog.Unity.Desktop
         {
             lock (_lifecycleLock)
             {
-                if (_core == IntPtr.Zero)
+                if (_core == IntPtr.Zero || worker == null)
                 {
                     return new DdNoOpLogger();
                 }
@@ -293,6 +293,7 @@ namespace Datadog.Unity.Desktop
 
         public void ClearAllData()
         {
+            // TODO(RUM-20809): Wire clear-all-data after the native C++ API is released.
         }
     }
 }
