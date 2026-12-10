@@ -9,10 +9,12 @@ import argparse
 import os
 import plistlib
 import shutil
+from pathlib import Path
 
 from dd_sdk_unity.dependencies import native_assets
 from dd_sdk_unity.scripts.common import TargetPlatform
 from dd_sdk_unity.scripts.common.apple import run_xcodebuild
+from dd_sdk_unity.scripts.common.apple.signing import setup_demo_signing
 from dd_sdk_unity.scripts.common.ddconfig import DatadogRuntimeConfig, modified_datadog_settings
 from dd_sdk_unity.scripts.common.log import init_logger
 from dd_sdk_unity.scripts.common.unity import UnityCli, resolve_unity_install
@@ -26,6 +28,10 @@ __default_demo_project_unity_version__ = '2022'
 def build_demo(unity_version_prefix: str, project_root: str, platform: TargetPlatform, config: DatadogRuntimeConfig) -> int:
     if platform not in ('ios', 'android'):
         raise ValueError(f'Demo builds are not supported for platform: {platform}')
+
+    certificate = os.environ.pop('CERT_BASE64', None)
+    profile = os.environ.pop('PROFILE_BASE64', None)
+    password = os.environ.pop('KEY_SECRET', None)
 
     log = init_logger()
 
@@ -86,6 +92,29 @@ def build_demo(unity_version_prefix: str, project_root: str, platform: TargetPla
         if os.path.isdir(ios_export_dir):
             log.info(f'Removing existing export directory: {ios_export_dir}')
             shutil.rmtree(ios_export_dir)
+
+        # CI exports empty values when unavailable; local builds use installed credentials.
+        if certificate and profile and password:
+            setup_demo_signing(certificate, profile, password)
+        elif None not in (certificate, profile, password):
+            log.info('Signing configuration unavailable; building an unsigned device app.')
+            run_xcodebuild(ios_build_dir, [
+                '-derivedDataPath', './build',
+                '-project', 'Unity-iPhone.xcodeproj',
+                '-scheme', 'Unity-iPhone',
+                '-configuration', 'Release',
+                '-sdk', 'iphoneos',
+                '-destination', 'generic/platform=iOS',
+                'CODE_SIGNING_ALLOWED=NO',
+                'build',
+            ])
+            apps = list((Path(ios_derived_data_dir) / 'Build/Products/Release-iphoneos').glob('*.app'))
+            if len(apps) != 1:
+                raise RuntimeError(f'Expected one unsigned device app, found {len(apps)}')
+            app_path = Path(ios_export_dir) / apps[0].name
+            shutil.copytree(apps[0], app_path, symlinks=True)
+            log.info(f'Unsigned device app (requires signing before installation): {app_path}')
+            return 0
 
         export_options_path = os.path.join(project_root, 'exportOptions.plist')
         with open(export_options_path, 'rb') as fp:
