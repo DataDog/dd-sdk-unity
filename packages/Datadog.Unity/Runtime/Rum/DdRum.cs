@@ -169,7 +169,7 @@ namespace Datadog.Unity.Rum
         /// Records that the resource identified by <c>key</c> failed to load.
         /// </summary>
         /// <remarks>
-        /// WebGL emits a resource event and a network error event. Android and iOS emit only the network error event.
+        /// WebGL emits a resource event and a network error event. Android, iOS, and desktop emit only the network error event.
         /// </remarks>
         /// <param name="key">The key identifying the resource.</param>
         /// <param name="errorType">The type of error that occurred.</param>
@@ -183,7 +183,7 @@ namespace Datadog.Unity.Rum
         /// i.e. the HTTP request failed to complete due to an error.
         /// </summary>
         /// <remarks>
-        /// WebGL emits a resource event and a network error event. Android and iOS emit only the network error event.
+        /// WebGL emits a resource event and a network error event. Android, iOS, and desktop emit only the network error event.
         /// </remarks>
         /// <param name="key">The key identifying the resource.</param>
         /// <param name="error">The exception that occurred when loading the resource.</param>
