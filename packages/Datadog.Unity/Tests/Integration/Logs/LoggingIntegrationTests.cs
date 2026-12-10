@@ -20,6 +20,70 @@ namespace Datadog.Unity.Tests.Integration.Logs
 {
     public class LoggingIntegrationTests : IntegrationTestBase
     {
+        private static readonly object[][] AttributeDestinations =
+        {
+            new object[] { "logs" },
+            new object[] { "user" },
+            new object[] { "extra" },
+        };
+
+        [TestCaseSource(nameof(AttributeDestinations))]
+        [Category("integration")]
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WebGLPlayer })]
+        public async Task AttributeConversionCanLogFromAnotherThread(string destination)
+        {
+            var sdk = DatadogSdk.Instance;
+            sdk.SetTrackingConsent(TrackingConsent.Granted);
+            var logger = sdk.CreateLogger(new() { Name = "attribute-conversion" });
+            var key = $"conversion_{Guid.NewGuid():N}";
+            var message = $"AttributeConversion-{Guid.NewGuid():N}";
+            var conversion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            IEnumerable<int> Values()
+            {
+                var logging = Task.Run(() => logger.Info($"{message}-during-conversion"));
+                conversion.TrySetResult(logging.Wait(TimeSpan.FromSeconds(2)));
+                yield return 42;
+            }
+
+            var attributes = new Dictionary<string, object> { { key, Values() } };
+            try
+            {
+                switch (destination)
+                {
+                    case "logs":
+                        sdk.AddLogsAttributes(attributes);
+                        break;
+                    case "user":
+                        sdk.SetUserInfo("conversion-user", extraInfo: attributes);
+                        break;
+                    case "extra":
+                        sdk.SetUserInfo("conversion-user");
+                        sdk.AddUserExtraInfo(attributes);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(destination), destination, null);
+                }
+
+                var completed = await Task.WhenAny(conversion.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+                Assert.AreSame(conversion.Task, completed, "Attribute conversion did not execute.");
+                Assert.IsTrue(await conversion.Task, "Attribute conversion blocked a concurrent logging call.");
+                logger.Info(message);
+                var received = await MockServer.WaitFor(
+                    select: snapshot => snapshot.Logs.FirstOrDefault(log => log.Message == message),
+                    until: log => log != null);
+                var actual = destination == "logs"
+                    ? JObject.FromObject(received.Result.RawJson)
+                    : JObject.FromObject(received.Result.UserExtraInfo);
+                CollectionAssert.AreEqual(new[] { 42 }, actual[key].Values<int>());
+            }
+            finally
+            {
+                sdk.RemoveLogsAttribute(key);
+                sdk.ClearUserInfo();
+            }
+        }
+
         [Test]
         [Category("integration")]
         [UnityPlatform(RuntimePlatform.OSXPlayer, RuntimePlatform.WindowsPlayer, RuntimePlatform.LinuxPlayer)]

@@ -193,17 +193,39 @@ namespace Datadog.Unity.Desktop
 
         public void AddLogsAttributes(Dictionary<string, object> attributes)
         {
-            lock (_lifecycleLock)
+            if (attributes == null)
             {
-                if (attributes == null || _logging == IntPtr.Zero)
-                {
-                    return;
-                }
+                return;
+            }
 
+            var nativeAttributes = new List<(string Key, DatadogNativeAttribute Value)>(attributes.Count);
+            try
+            {
+                // Conversion can invoke caller code; finish it before taking the lifecycle lock.
                 foreach (var attribute in attributes)
                 {
-                    using var value = new DatadogNativeAttribute(attribute.Value);
-                    DatadogNative.AddLogsAttribute(_logging, attribute.Key, ref value.Value);
+                    nativeAttributes.Add((attribute.Key, new DatadogNativeAttribute(attribute.Value)));
+                }
+
+                lock (_lifecycleLock)
+                {
+                    if (_logging == IntPtr.Zero)
+                    {
+                        return;
+                    }
+
+                    foreach (var attribute in nativeAttributes)
+                    {
+                        var value = attribute.Value;
+                        DatadogNative.AddLogsAttribute(_logging, attribute.Key, ref value.Value);
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var attribute in nativeAttributes)
+                {
+                    attribute.Value.Dispose();
                 }
             }
         }
@@ -218,6 +240,7 @@ namespace Datadog.Unity.Desktop
 
         public void SetUserInfo(string id, string name, string email, Dictionary<string, object> extraInfo)
         {
+            using var nativeExtraInfo = new DatadogNativeAttribute(extraInfo);
             lock (_lifecycleLock)
             {
                 if (_core == IntPtr.Zero)
@@ -225,7 +248,6 @@ namespace Datadog.Unity.Desktop
                     return;
                 }
 
-                using var nativeExtraInfo = new DatadogNativeAttribute(extraInfo);
                 DatadogNative.SetUserInfo(_core, id, name, email, ref nativeExtraInfo.Value);
             }
         }
@@ -240,14 +262,19 @@ namespace Datadog.Unity.Desktop
 
         public void AddUserExtraInfo(Dictionary<string, object> extraInfo)
         {
+            if (extraInfo == null)
+            {
+                return;
+            }
+
+            using var nativeExtraInfo = new DatadogNativeAttribute(extraInfo);
             lock (_lifecycleLock)
             {
-                if (extraInfo == null || _core == IntPtr.Zero)
+                if (_core == IntPtr.Zero)
                 {
                     return;
                 }
 
-                using var nativeExtraInfo = new DatadogNativeAttribute(extraInfo);
                 DatadogNative.AddUserExtraInfo(_core, ref nativeExtraInfo.Value);
             }
         }
