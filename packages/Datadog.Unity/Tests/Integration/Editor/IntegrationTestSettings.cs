@@ -46,8 +46,8 @@ namespace Datadog.Unity.Tests.Integration
                 settings.Env = "integration-test";
                 settings.ServiceName = "datadog-sample";
                 settings.CustomEndpoint = endpoint;
-                settings.BatchSize = BatchSize.Medium;
-                settings.UploadFrequency = UploadFrequency.Average;
+                settings.BatchSize = BatchSize.Small;
+                settings.UploadFrequency = UploadFrequency.Frequent;
                 settings.BatchProcessingLevel = BatchProcessingLevel.Medium;
                 settings.CrashReportingEnabled = true;
                 settings.ForwardUnityLogs = true;
