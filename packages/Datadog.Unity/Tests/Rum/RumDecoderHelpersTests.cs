@@ -50,6 +50,11 @@ namespace Datadog.Unity.Rum.Tests
 
         private static List<RumEventDecoder> Decode(params JObject[] events)
         {
+            return DecodeBody(string.Join("\n", events.Select(value => value.ToString(Formatting.None))));
+        }
+
+        private static List<RumEventDecoder> DecodeBody(string body, string decompressedBody = null)
+        {
             return RumDecoderHelpers.RumEventsFromMockServer(new List<MockServerLog>
             {
                 new()
@@ -61,12 +66,47 @@ namespace Datadog.Unity.Rum.Tests
                         {
                             Schemas = new List<MockServerSchema>
                             {
-                                new() { Data = string.Join("\n", events.Select(value => value.ToString(Formatting.None))) },
+                                new() { Data = body, DecompressedData = decompressedBody },
                             },
                         },
                     },
                 },
             });
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DecodesJsonArrayAndNewlineDelimitedBodies(bool arrayBody)
+        {
+            var first = View(id: "first");
+            var second = View(id: "second");
+            second["date"] = 200;
+            var body = arrayBody
+                ? new JArray(first, second).ToString(Formatting.Indented)
+                : first.ToString(Formatting.None) + "\n\n" + second.ToString(Formatting.None) + "\n";
+
+            var events = DecodeBody(body).Cast<RumViewEventDecoder>().ToList();
+
+            Assert.AreEqual(2, events.Count);
+            CollectionAssert.AreEqual(new[] { "first", "second" }, events.Select(value => value.View.Id));
+            CollectionAssert.AreEqual(new long[] { 100, 200 }, events.Select(value => value.Date));
+        }
+
+        [Test]
+        public void UsesDecompressedBodyWhenAvailable()
+        {
+            var events = DecodeBody("compressed bytes", new JArray(View()).ToString(Formatting.None));
+
+            Assert.AreEqual(1, events.Count);
+            Assert.IsInstanceOf<RumViewEventDecoder>(events[0]);
+        }
+
+        [TestCase("not json")]
+        [TestCase("[{]")]
+        [TestCase("[1]")]
+        public void MalformedEventBodiesAreRejected(string body)
+        {
+            Assert.Catch<JsonException>(() => DecodeBody(body));
         }
 
         [Test]

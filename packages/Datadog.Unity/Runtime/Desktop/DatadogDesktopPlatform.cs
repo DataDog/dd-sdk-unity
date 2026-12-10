@@ -19,6 +19,7 @@ namespace Datadog.Unity.Desktop
         private readonly object _lifecycleLock = new();
         private IntPtr _core;
         private IntPtr _logging;
+        private DatadogDesktopRum _rum;
 
         public void Init(DatadogConfigurationOptions options)
         {
@@ -32,6 +33,11 @@ namespace Datadog.Unity.Desktop
                 try
                 {
                     InitializeNative(options);
+                    if (options.RumEnabled)
+                    {
+                        _rum = new DatadogDesktopRum(_core, options);
+                    }
+
                     if (!DatadogNative.StartCore(_core))
                     {
                         throw new InvalidOperationException("Failed to start the native Datadog SDK core.");
@@ -119,7 +125,15 @@ namespace Datadog.Unity.Desktop
                     return;
                 }
 
-                DatadogNative.StopCore(_core);
+                if (_rum != null)
+                {
+                    _rum.Shutdown(_core);
+                    _rum = null;
+                }
+                else
+                {
+                    DatadogNative.StopCore(_core);
+                }
                 DatadogNative.DestroyLogging(_logging);
                 _logging = IntPtr.Zero;
                 DatadogNative.DestroyCore(_core);
@@ -181,9 +195,21 @@ namespace Datadog.Unity.Desktop
             }
         }
 
-        public IDdRumInternal InitRum(DatadogConfigurationOptions options) => new DdNoOpRum();
+        public IDdRumInternal InitRum(DatadogConfigurationOptions options)
+        {
+            lock (_lifecycleLock)
+            {
+                return _rum ?? (IDdRumInternal)new DdNoOpRum();
+            }
+        }
 
-        public IRumContextProvider CreateRumContextProvider() => NoOpRumContextProvider.Instance;
+        public IRumContextProvider CreateRumContextProvider()
+        {
+            lock (_lifecycleLock)
+            {
+                return _rum?.ContextProvider ?? (IRumContextProvider)NoOpRumContextProvider.Instance;
+            }
+        }
 
         public string GetNativeStack(Exception error) => string.Empty;
 
