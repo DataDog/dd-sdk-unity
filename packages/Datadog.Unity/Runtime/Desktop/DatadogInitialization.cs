@@ -17,6 +17,7 @@ namespace Datadog.Unity.Desktop
         public static void InitializeDatadog()
         {
 #if UNITY_STANDALONE_WIN
+            // TODO(RUM-20814): Enable Windows ARM64 when native SDK artifacts are available.
             var processArchitecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
             if (processArchitecture != System.Runtime.InteropServices.Architecture.X64)
             {

@@ -19,9 +19,22 @@ namespace Datadog.Unity.Desktop
             Value = Convert(value, 0);
         }
 
+        ~DatadogNativeAttribute()
+        {
+            try
+            {
+                Dispose();
+            }
+            catch (Exception)
+            {
+                // Bridge cleanup is best effort during finalization.
+            }
+        }
+
         public void Dispose()
         {
             DatadogNative.FreeAttribute(ref Value);
+            GC.SuppressFinalize(this);
         }
 
         private static DatadogNative.Attribute Convert(object value, int depth)
@@ -63,7 +76,7 @@ namespace Datadog.Unity.Desktop
                         DatadogNative.InitAttributeObject(ref result, (UIntPtr)(uint)map.Count);
                         foreach (var item in map)
                         {
-                            AddProperty(ref result, item.Key, item.Value, depth);
+                            AddProperty(ref result, item.Key, item.Value, depth + 1);
                         }
 
                         break;
@@ -71,7 +84,7 @@ namespace Datadog.Unity.Desktop
                         DatadogNative.InitAttributeObject(ref result, (UIntPtr)(uint)map.Count);
                         foreach (var item in map)
                         {
-                            AddProperty(ref result, item.Key, item.Value, depth);
+                            AddProperty(ref result, item.Key, item.Value, depth + 1);
                         }
 
                         break;
@@ -84,7 +97,7 @@ namespace Datadog.Unity.Desktop
                                 throw new ArgumentException("Attribute dictionary keys must be strings.");
                             }
 
-                            AddProperty(ref result, key, item.Value, depth);
+                            AddProperty(ref result, key, item.Value, depth + 1);
                         }
 
                         break;
@@ -120,7 +133,7 @@ namespace Datadog.Unity.Desktop
 
         private static void AddProperty(ref DatadogNative.Attribute attribute, string key, object value, int depth)
         {
-            var child = Convert(value, depth + 1);
+            var child = Convert(value, depth);
             try
             {
                 DatadogNative.SetAttributeProperty(ref attribute, key, ref child);

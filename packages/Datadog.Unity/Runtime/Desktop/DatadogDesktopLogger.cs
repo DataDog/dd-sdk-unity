@@ -11,6 +11,7 @@ namespace Datadog.Unity.Desktop
     internal sealed class DatadogDesktopLogger : BaseDdLogger
     {
         // The native logger's attributes and tags must only be accessed by one thread at a time.
+        // TODO(RUM-20839): Remove redundant C# locking when the native logger provides thread safety.
         private readonly object _lock = new();
         private readonly object _lifecycleLock;
         private IntPtr _logger;

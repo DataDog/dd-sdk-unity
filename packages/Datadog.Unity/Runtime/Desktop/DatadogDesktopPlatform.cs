@@ -20,6 +20,18 @@ namespace Datadog.Unity.Desktop
         private IntPtr _core;
         private IntPtr _logging;
 
+        ~DatadogDesktopPlatform()
+        {
+            try
+            {
+                Dispose();
+            }
+            catch (Exception)
+            {
+                // Bridge cleanup is best effort during finalization.
+            }
+        }
+
         public void Init(DatadogConfigurationOptions options)
         {
             lock (_lifecycleLock)
@@ -112,6 +124,7 @@ namespace Datadog.Unity.Desktop
 
         public void Dispose()
         {
+            // The registered platform can be reused after cleanup, so finalization stays enabled.
             lock (_lifecycleLock)
             {
                 if (_core == IntPtr.Zero)
