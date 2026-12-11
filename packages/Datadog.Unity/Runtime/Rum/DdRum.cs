@@ -87,6 +87,9 @@ namespace Datadog.Unity.Rum
         /// user. This view will show as <c>name</c> in the RUM explorer, and defaults to
         /// <c>key</c> if it is not provided.
         /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         /// <param name="key">The identifying key of this view.</param>
         /// <param name="name">The name of this view. Defaults to <c>key</c>.</param>
         /// <param name="attributes">Any extra attributes to associate with this view.</param>
@@ -95,6 +98,9 @@ namespace Datadog.Unity.Rum
         /// <summary>
         /// Notifies that the View identified by [key] stops being presented to the user.
         /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         /// <param name="key">The identifying key of the view to stop. Must match the value sent to <see cref="IDdRum.StartView"/>.</param>
         /// <param name="attributes">Any extra attributes to associate with this view.</param>
         public void StopView(string key, Dictionary<string, object> attributes = null);

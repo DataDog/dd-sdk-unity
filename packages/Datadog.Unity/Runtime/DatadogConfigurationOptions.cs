@@ -316,6 +316,13 @@ namespace Datadog.Unity
 
         private const string _DefaultDatadogSettingsFileName = "DatadogSettings";
 
+        /// <summary>
+        /// Loads the Datadog settings asset from Unity resources.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
+        /// <returns>The settings asset, or <c>null</c> if no asset is present.</returns>
         public static DatadogConfigurationOptions Load()
         {
             return Resources.Load<DatadogConfigurationOptions>(_DefaultDatadogSettingsFileName);
