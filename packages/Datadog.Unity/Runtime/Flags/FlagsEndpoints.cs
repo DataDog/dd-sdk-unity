@@ -17,21 +17,21 @@ namespace Datadog.Unity.Flags
             switch (site)
             {
                 case DatadogSite.Us1:
-                    return "https://preview.ff-cdn.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.datadoghq.com/precompute-assignments";
                 case DatadogSite.Us3:
-                    return "https://preview.ff-cdn.us3.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.us3.datadoghq.com/precompute-assignments";
                 case DatadogSite.Us5:
-                    return "https://preview.ff-cdn.us5.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.us5.datadoghq.com/precompute-assignments";
                 case DatadogSite.Eu1:
-                    return "https://preview.ff-cdn.datadoghq.eu/precompute-assignments";
+                    return "https://compute.ff-cdn.datadoghq.eu/precompute-assignments";
                 case DatadogSite.Ap1:
-                    return "https://preview.ff-cdn.ap1.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.ap1.datadoghq.com/precompute-assignments";
                 case DatadogSite.Ap2:
-                    return "https://preview.ff-cdn.ap2.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.ap2.datadoghq.com/precompute-assignments";
                 case DatadogSite.Us1Fed:
                     return "https://preview.ff-cdn.ddog-gov.com/precompute-assignments";
                 default:
-                    return "https://preview.ff-cdn.datadoghq.com/precompute-assignments";
+                    return "https://compute.ff-cdn.datadoghq.com/precompute-assignments";
             }
         }
 
