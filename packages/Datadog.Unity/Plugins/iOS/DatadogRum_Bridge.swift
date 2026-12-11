@@ -77,9 +77,9 @@ func DatadogRum_AddError(message: CString?, source: CString?, type: CString?, st
 @_cdecl("DatadogRum_StartResource")
 func DatadogRum_StartResource(key: CString?, httpMethod: CString?, url: CString, attributes: CString?) {
     if let key = decodeCString(cString: key),
-       let httpMethod = decodeHttpMethod(fromCString: httpMethod),
        let url = decodeCString(cString: url) {
 
+        let httpMethod = decodeHttpMethod(fromCString: httpMethod)
         let decodedAttributes = decodeJsonAttributes(fromCString: attributes)
 
         RUMMonitor.shared().startResource(resourceKey: key, httpMethod: httpMethod, urlString: url, attributes: decodedAttributes)
@@ -188,20 +188,18 @@ func decodeErrorSource(fromCString cString: CString?) -> RUMErrorSource? {
     }
 }
 
-func decodeHttpMethod(fromCString cString: CString?) -> RUMMethod? {
-    guard let httpMethodString = decodeCString(cString: cString) else {
-        return nil
-    }
-
-    switch httpMethodString {
-    case "Post": return .post
-    case "Get": return .get
-    case "Head": return .head
-    case "Put": return .put
-    case "Delete": return .delete
-    case "Patch": return .patch
-    default:
-        return nil
+func decodeHttpMethod(fromCString cString: CString?) -> RUMMethod {
+    switch decodeCString(cString: cString)?.uppercased() {
+    case "POST": return .post
+    case "GET": return .get
+    case "HEAD": return .head
+    case "PUT": return .put
+    case "DELETE": return .delete
+    case "PATCH": return .patch
+    case "CONNECT": return .connect
+    case "OPTIONS": return .options
+    case "TRACE": return .trace
+    default: return .get
     }
 }
 
