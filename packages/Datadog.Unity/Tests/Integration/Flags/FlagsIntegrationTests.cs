@@ -42,7 +42,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
             var headers = received.Result.Headers;
             Assert.AreEqual("application/vnd.api+json", headers["Content-Type"]);
             Assert.AreEqual("fake-client-token", headers["dd-client-token"]);
-            Assert.AreEqual("fake-rum-application-id", headers["dd-application-id"]);
+            Assert.AreEqual(DatadogConfigurationOptions.Load().RumApplicationId, headers["dd-application-id"]);
         }
 
         [Test]

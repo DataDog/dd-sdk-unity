@@ -15,6 +15,8 @@ namespace Datadog.Unity.Tests.Integration
 {
     // Read startup configuration telemetry before other fixtures clear the mock server.
     [NUnit.Framework.Property("Order", -1)]
+    // C++ SDK 0.11 does not expose native SDK telemetry reporting on desktop.
+    [UnityPlatform(exclude = new[] { RuntimePlatform.OSXPlayer, RuntimePlatform.WindowsPlayer, RuntimePlatform.LinuxPlayer })]
     public class TelemetryIntegrationTests : IntegrationTestBase
     {
         protected override bool ResetMockServerBeforeTest => false;

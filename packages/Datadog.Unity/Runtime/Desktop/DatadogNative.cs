@@ -67,9 +67,6 @@ namespace Datadog.Unity.Desktop
         [return: MarshalAs(UnmanagedType.I1)]
         internal static extern bool StartCore(IntPtr core);
 
-        [DllImport("ddsdkcpp", EntryPoint = "dd_core_stop", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern void StopCore(IntPtr core);
-
         [DllImport("ddsdkcpp", EntryPoint = "dd_core_destroy", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void DestroyCore(IntPtr core);
 
