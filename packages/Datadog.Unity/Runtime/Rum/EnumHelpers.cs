@@ -8,7 +8,7 @@ namespace Datadog.Unity.Rum
     {
         public static RumHttpMethod HttpMethodFromString(string method)
         {
-            switch (method.ToLower())
+            switch (method?.ToLowerInvariant())
             {
                 case "post": return RumHttpMethod.Post;
                 case "get": return RumHttpMethod.Get;
@@ -16,6 +16,9 @@ namespace Datadog.Unity.Rum
                 case "put": return RumHttpMethod.Put;
                 case "delete": return RumHttpMethod.Delete;
                 case "patch": return RumHttpMethod.Patch;
+                case "connect": return RumHttpMethod.Connect;
+                case "options": return RumHttpMethod.Options;
+                case "trace": return RumHttpMethod.Trace;
                 default: return RumHttpMethod.Get;
             }
         }
