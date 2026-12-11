@@ -64,7 +64,7 @@ namespace Datadog.Unity.Rum
     /// </summary>
     public enum RumUserActionType
     {
-        /// <summary>The user tapped (or clicked) the screen.</summary>
+        /// <summary>The user tapped the screen.</summary>
         Tap,
 
         /// <summary>The user scrolled the screen.</summary>
@@ -75,6 +75,9 @@ namespace Datadog.Unity.Rum
 
         /// <summary>A custom user action.</summary>
         Custom,
+
+        /// <summary>The user clicked the screen.</summary>
+        Click,
     }
 
     /// <summary>

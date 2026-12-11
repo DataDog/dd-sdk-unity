@@ -166,6 +166,7 @@ func decodeUserActionType(fromCStirng cStirng: CString?) -> RUMActionType? {
     case "Scroll": return .scroll
     case "Swipe": return .swipe
     case "Custom": return .custom
+    case "Click": return .click
     default:
         return nil
     }
