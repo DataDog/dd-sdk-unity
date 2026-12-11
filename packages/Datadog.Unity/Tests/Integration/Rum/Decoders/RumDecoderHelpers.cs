@@ -21,8 +21,18 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
                 {
                     mockLog.Requests.ForEach((e) => e.Schemas.ForEach((schema) =>
                     {
-                        // Desktop sends JSON arrays; mobile and Browser SDKs also send newline-delimited JSON.
-                        jsonEvents.AddRange(schema.ParseDecompressedJsonData<JObject>());
+                        var data = schema.DecompressedData ?? schema.Data;
+                        var lines = data?.Split("\n");
+                        if (lines == null || lines.Length == 0)
+                        {
+                            Debug.LogWarning("No lines found in MockServerLog");
+                            return;
+                        }
+
+                        foreach (var line in lines)
+                        {
+                            jsonEvents.Add(JObject.Parse(line));
+                        }
                     }));
                 }
             }

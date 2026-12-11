@@ -20,6 +20,7 @@ namespace Datadog.Unity.Desktop
         private IntPtr _core;
         private IntPtr _logging;
         private DatadogDesktopRum _rum;
+        private DatadogDesktopRumContextProvider _rumContextProvider;
 
         ~DatadogDesktopPlatform()
         {
@@ -45,17 +46,26 @@ namespace Datadog.Unity.Desktop
                 try
                 {
                     InitializeCore(options);
-                    _logging = DatadogNative.InitLogging(_core);
-                    if (_logging == IntPtr.Zero)
+                    try
                     {
-                        throw new InvalidOperationException("Failed to register the native Datadog Logs feature.");
+                        _logging = DatadogNative.InitLogging(_core);
+                        if (_logging == IntPtr.Zero)
+                        {
+                            DatadogSdk.Instance.InternalLogger.Log(DdLogLevel.Error,
+                                "Failed to register the native Datadog Logs feature. Logs calls will be ignored.");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        DatadogSdk.Instance.InternalLogger.Log(DdLogLevel.Error,
+                            $"Datadog desktop Logs was disabled because initialization failed. {exception.Message}");
                     }
 
                     if (options.RumEnabled)
                     {
                         try
                         {
-                            _rum = new DatadogDesktopRum(_core, options);
+                            InitializeRum(options);
                         }
                         catch (Exception exception)
                         {
@@ -128,6 +138,47 @@ namespace Datadog.Unity.Desktop
             }
         }
 
+        private void InitializeRum(DatadogConfigurationOptions options)
+        {
+            _rumContextProvider = new DatadogDesktopRumContextProvider();
+            var configuration = IntPtr.Zero;
+            try
+            {
+                configuration = DatadogNative.CreateRumConfiguration(options.RumApplicationId);
+                if (configuration == IntPtr.Zero)
+                {
+                    DatadogSdk.Instance.InternalLogger.Log(DdLogLevel.Error,
+                        "Failed to create the native Datadog RUM configuration. RUM calls will be ignored.");
+                    return;
+                }
+
+                DatadogNative.SetRumSessionSampleRate(configuration, options.SessionSampleRate);
+                _rumContextProvider.Configure(configuration);
+                var rum = DatadogNative.InitRum(_core, configuration);
+                if (rum == IntPtr.Zero)
+                {
+                    DatadogSdk.Instance.InternalLogger.Log(DdLogLevel.Error,
+                        "Failed to register the native Datadog RUM feature. RUM calls will be ignored.");
+                    return;
+                }
+
+                _rum = new DatadogDesktopRum(rum, _lifecycleLock);
+            }
+            finally
+            {
+                if (_rum == null)
+                {
+                    _rumContextProvider.Dispose();
+                    _rumContextProvider = null;
+                }
+
+                if (configuration != IntPtr.Zero)
+                {
+                    DatadogNative.DestroyRumConfiguration(configuration);
+                }
+            }
+        }
+
         public void SetTrackingConsent(TrackingConsent trackingConsent)
         {
             lock (_lifecycleLock)
@@ -148,6 +199,9 @@ namespace Datadog.Unity.Desktop
 
                 _rum?.Dispose();
                 _rum = null;
+
+                _rumContextProvider?.Dispose();
+                _rumContextProvider = null;
                 DatadogNative.DestroyLogging(_logging);
                 _logging = IntPtr.Zero;
                 DatadogNative.DestroyCore(_core);
@@ -175,7 +229,7 @@ namespace Datadog.Unity.Desktop
         {
             lock (_lifecycleLock)
             {
-                if (_core == IntPtr.Zero || worker == null)
+                if (_logging == IntPtr.Zero || worker == null)
                 {
                     return new DdNoOpLogger();
                 }
@@ -226,9 +280,9 @@ namespace Datadog.Unity.Desktop
         {
             lock (_lifecycleLock)
             {
-                if (_rum != null)
+                if (_rumContextProvider != null)
                 {
-                    return _rum.ContextProvider;
+                    return _rumContextProvider;
                 }
 
                 return NoOpRumContextProvider.Instance;

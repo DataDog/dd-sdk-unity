@@ -10,42 +10,24 @@ namespace Datadog.Unity.Desktop
 {
     internal sealed class DatadogDesktopRum : IDdRumInternal, IDisposable
     {
-        private readonly object _lock = new();
+        private readonly object _lock;
         private IntPtr _rum;
 
-        internal DatadogDesktopRumContextProvider ContextProvider { get; }
-
-        internal DatadogDesktopRum(IntPtr core, DatadogConfigurationOptions options)
+        internal DatadogDesktopRum(IntPtr rum, object lifecycleLock)
         {
-            ContextProvider = new DatadogDesktopRumContextProvider();
-            var configuration = IntPtr.Zero;
+            _rum = rum;
+            _lock = lifecycleLock;
+        }
+
+        ~DatadogDesktopRum()
+        {
             try
             {
-                configuration = DatadogNative.CreateRumConfiguration(options.RumApplicationId);
-                if (configuration == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("Failed to create the native Datadog RUM configuration.");
-                }
-
-                DatadogNative.SetRumSessionSampleRate(configuration, options.SessionSampleRate);
-                ContextProvider.Configure(configuration);
-                _rum = DatadogNative.InitRum(core, configuration);
-                if (_rum == IntPtr.Zero)
-                {
-                    throw new InvalidOperationException("Failed to register the native Datadog RUM feature.");
-                }
+                Dispose();
             }
-            catch
+            catch (Exception)
             {
-                ContextProvider.Dispose();
-                throw;
-            }
-            finally
-            {
-                if (configuration != IntPtr.Zero)
-                {
-                    DatadogNative.DestroyRumConfiguration(configuration);
-                }
+                // Bridge cleanup is best effort during finalization.
             }
         }
 
@@ -159,8 +141,9 @@ namespace Datadog.Unity.Desktop
             {
                 DatadogNative.DestroyRum(_rum);
                 _rum = IntPtr.Zero;
-                ContextProvider.Dispose();
             }
+
+            GC.SuppressFinalize(this);
         }
     }
 }
