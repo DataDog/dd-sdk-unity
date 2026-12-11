@@ -30,77 +30,96 @@ namespace Datadog.Unity.Tests.Integration.Rum
         [Category("integration")]
         public async Task StartAndStopResource()
         {
+            var unknownMethod = (RumHttpMethod)int.MaxValue;
+            var methods = Enum.GetValues(typeof(RumHttpMethod)).Cast<RumHttpMethod>()
+                .Append(unknownMethod).ToArray();
             var viewKey = StartView(out var viewStartedAt);
             var rum = DatadogSdk.Instance.Rum;
             var url = $"https://resource.invalid/{viewKey}";
             const string traceId = "1234567890abcdef1234567890abcdef";
-            var keys = new[] { $"{viewKey}-first", $"{viewKey}-second" };
-            var startedAt = new long[2];
-            var clocks = new Stopwatch[2];
-            var durationLowerBounds = new double[2];
-            var durationUpperBounds = new double[2];
+            var keys = Enumerable.Range(0, methods.Length).Select(i => $"{viewKey}-{i}").ToArray();
+            var startedAt = new long[methods.Length];
+            var clocks = new Stopwatch[methods.Length];
+            var durationLowerBounds = new double[methods.Length];
+            var durationUpperBounds = new double[methods.Length];
 
-            // Distinct keys sharing a URL must keep their metadata when completed out of order.
-            for (var i = 0; i < keys.Length; i++)
+            try
             {
-                startedAt[i] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                clocks[i] = Stopwatch.StartNew();
-                rum.StartResource(keys[i], i == 0 ? RumHttpMethod.Get : RumHttpMethod.Post, url, new()
+                // Distinct keys sharing a URL must keep their metadata when completed out of order.
+                for (var i = 0; i < methods.Length; i++)
                 {
-                    { "resource_index", i },
-                    { "request_id", "request-123" },
-                    { "resource_state", "loading" },
-                    { "_dd.trace_id", traceId },
-                    { "_dd.span_id", (456 + i).ToString() },
-                    { "_dd.rule_psr", 0.5f },
-                });
-            }
+                    startedAt[i] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    clocks[i] = Stopwatch.StartNew();
+                    rum.StartResource(keys[i], methods[i], url, new()
+                    {
+                        { "resource_index", i },
+                        { "request_id", "request-123" },
+                        { "resource_state", "loading" },
+                        { "_dd.trace_id", traceId },
+                        { "_dd.span_id", (456 + i).ToString() },
+                        { "_dd.rule_psr", 0.5f },
+                    });
+                }
 
-            // Nanosecond durations must also survive beyond the Int32 limit of about 2.15 seconds.
-            await AsyncTestHelpers.Delay(TimeSpan.FromSeconds(2.2));
-            foreach (var i in new[] { 1, 0 })
-            {
-                durationLowerBounds[i] = clocks[i].Elapsed.TotalMilliseconds - 100;
-                rum.StopResource(keys[i], RumResourceType.Image, 200 + i, 121999 + i, new()
+                // Nanosecond durations must also survive beyond the Int32 limit of about 2.15 seconds.
+                await AsyncTestHelpers.Delay(TimeSpan.FromSeconds(2.2));
+                foreach (var i in Enumerable.Range(0, methods.Length).Reverse())
                 {
-                    { "completion_reason", "response_received" },
-                    { "resource_state", "completed" },
-                });
-                durationUpperBounds[i] = clocks[i].Elapsed.TotalMilliseconds + 100;
-            }
+                    durationLowerBounds[i] = clocks[i].Elapsed.TotalMilliseconds - 100;
+                    rum.StopResource(keys[i], RumResourceType.Image, 200 + i, 121999 + i, new()
+                    {
+                        { "completion_reason", "response_received" },
+                        { "resource_state", "completed" },
+                    });
+                    durationUpperBounds[i] = clocks[i].Elapsed.TotalMilliseconds + 100;
+                }
 
-            RumScenario.CloseView(viewKey);
-            var received = await MockServer.WaitForClosedView(viewKey, value => value.ResourceEvents.Count >= 2);
-            var visit = received.Result;
-            Assert.AreEqual(2, visit.ResourceEvents.Count);
-            Assert.IsEmpty(visit.ErrorEvents);
-            var clockOffset = GetClockOffset(visit, viewStartedAt);
+                RumScenario.CloseView(viewKey);
+                var received = await MockServer.WaitForClosedView(viewKey,
+                    value => value.ResourceEvents.Count >= methods.Length);
+                var visit = received.Result;
+                Assert.AreEqual(methods.Length, visit.ResourceEvents.Count);
+                Assert.IsEmpty(visit.ErrorEvents);
+                var clockOffset = GetClockOffset(visit, viewStartedAt);
 
-            for (var i = 0; i < keys.Length; i++)
-            {
-                var resource = visit.ResourceEvents.Single(value => value.Attributes?["resource_index"]?.Value<int>() == i);
-                Assert.AreEqual(url, resource.Url);
-                Assert.AreEqual(i == 0 ? "GET" : "POST", resource.Method);
-                Assert.AreEqual("image", resource.ResourceType);
-                Assert.AreEqual(200 + i, resource.StatusCode);
-                Assert.AreEqual(121999 + i, resource.Size);
-                Assert.That(resource.Date, Is.EqualTo(startedAt[i] + clockOffset).Within(100));
-                Assert.Greater(resource.Duration, (long)int.MaxValue);
-                Assert.That(
-                    resource.Duration / 1000000.0,
-                    Is.InRange(durationLowerBounds[i], durationUpperBounds[i]),
-                    "Resource duration is in nanoseconds");
-                AssertAttributes(resource, "completed", "response_received");
+                for (var i = 0; i < methods.Length; i++)
+                {
+                    var resource = visit.ResourceEvents.Single(value => value.Attributes?["resource_index"]?.Value<int>() == i);
+                    var expectedMethod = methods[i] == unknownMethod ? "GET" : methods[i].ToString().ToUpperInvariant();
+                    Assert.AreEqual(url, resource.Url);
+                    Assert.AreEqual(expectedMethod, resource.Method, $"HTTP method {methods[i]}");
+                    Assert.AreEqual("image", resource.ResourceType);
+                    Assert.AreEqual(200 + i, resource.StatusCode);
+                    Assert.AreEqual(121999 + i, resource.Size);
+                    Assert.That(resource.Date, Is.EqualTo(startedAt[i] + clockOffset).Within(100));
+                    Assert.Greater(resource.Duration, (long)int.MaxValue);
+                    Assert.That(
+                        resource.Duration / 1000000.0,
+                        Is.InRange(durationLowerBounds[i], durationUpperBounds[i]),
+                        "Resource duration is in nanoseconds");
+                    AssertAttributes(resource, "completed", "response_received");
 
-                // TODO: Follow up with Browser SDK and remove this gate when manual trace attributes are promoted.
+                    // TODO: Follow up with Browser SDK and remove this gate when manual trace attributes are promoted.
 #if !UNITY_WEBGL
-                Assert.AreEqual(traceId, resource.TraceId);
-                Assert.AreEqual((456 + i).ToString(), resource.SpanId);
-                Assert.AreEqual(0.5, resource.rumEvent["_dd"]?["rule_psr"]?.Value<double>());
-                Assert.IsNull(resource.Attributes["_dd.trace_id"], "Trace metadata belongs in _dd, not context");
-                Assert.IsNull(resource.Attributes["_dd.span_id"]);
-                Assert.IsNull(resource.Attributes["_dd.rule_psr"]);
+                    Assert.AreEqual(traceId, resource.TraceId);
+                    Assert.AreEqual((456 + i).ToString(), resource.SpanId);
+                    Assert.AreEqual(0.5, resource.rumEvent["_dd"]?["rule_psr"]?.Value<double>());
+                    Assert.IsNull(resource.Attributes["_dd.trace_id"], "Trace metadata belongs in _dd, not context");
+                    Assert.IsNull(resource.Attributes["_dd.span_id"]);
+                    Assert.IsNull(resource.Attributes["_dd.rule_psr"]);
 #endif
+                }
+
+                // Allow a subsequent Browser SDK batch to expose late duplicates or errors.
+                await MockServer.ExpectNoneFor(
+                    snapshot => snapshot.RumVisits.Where(value => value.Name == viewKey)
+                        .SelectMany(value => value.ResourceEvents.Skip(methods.Length).Cast<RumEventDecoder>()
+                            .Concat(value.ErrorEvents)).ToList(),
+                    TimeSpan.FromSeconds(35));
+            }
+            finally
+            {
+                RumScenario.CloseView(viewKey);
             }
         }
 
