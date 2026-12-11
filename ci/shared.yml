@@ -9,6 +9,9 @@
     - unity --version
     - brew install xcbeautify
     - dd-unity-install-unity "$UNITY_VERSION_PARTIAL"
+  install-unity-linux:
+    - unity --version
+    - dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules android
   demo-config:
     - |
       DEMO_CLIENT_TOKEN="$(ci-identities-ci-job-client secrets read demo_client_token value 2>/dev/null)" || {
@@ -38,9 +41,16 @@
     # Unity config dir so that the Unity Licensing Client installed alongside our
     # version of Unity knows how to obtain floating licenses
     - UNITY_SERVER_CONFIG="$(ci-identities-ci-job-client secrets read server-config config)"
-    - sudo mkdir -p "$UNITY_SUPPORT_PATH"
-    - printf "%s\n" "$UNITY_SERVER_CONFIG" | sudo tee "$UNITY_SUPPORT_PATH/services-config.json" >/dev/null
-    - sudo chmod -R +r "$UNITY_SUPPORT_PATH"
+    - |
+      if [ "$(uname -s)" = Linux ]; then
+        mkdir -p "$UNITY_SUPPORT_PATH"
+        printf "%s\n" "$UNITY_SERVER_CONFIG" > "$UNITY_SUPPORT_PATH/services-config.json"
+        chmod -R +r "$UNITY_SUPPORT_PATH"
+      else
+        sudo mkdir -p "$UNITY_SUPPORT_PATH"
+        printf "%s\n" "$UNITY_SERVER_CONFIG" | sudo tee "$UNITY_SUPPORT_PATH/services-config.json" >/dev/null
+        sudo chmod -R +r "$UNITY_SUPPORT_PATH"
+      fi
     - ls -la "$UNITY_SUPPORT_PATH"
   after_script:
     - unity license return --yes || true
