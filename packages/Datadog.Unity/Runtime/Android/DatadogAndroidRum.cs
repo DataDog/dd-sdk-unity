@@ -174,6 +174,7 @@ namespace Datadog.Unity.Android
                 RumUserActionType.Scroll => "SCROLL",
                 RumUserActionType.Swipe => "SWIPE",
                 RumUserActionType.Custom => "CUSTOM",
+                RumUserActionType.Click => "CLICK",
                 _ => "CUSTOM"
             };
             using var actionTypeClass = new AndroidJavaClass("com.datadog.android.rum.RumActionType");

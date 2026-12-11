@@ -77,6 +77,7 @@ namespace Datadog.Unity.WebGL
                 RumUserActionType.Tap => "tap",
                 RumUserActionType.Scroll => "scroll",
                 RumUserActionType.Swipe => "swipe",
+                RumUserActionType.Click => "click",
                 _ => "custom"
             };
         }

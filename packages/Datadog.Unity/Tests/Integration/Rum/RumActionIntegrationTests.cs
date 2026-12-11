@@ -19,9 +19,35 @@ namespace Datadog.Unity.Tests.Integration.Rum
         [Category("integration")]
         public async Task AddAction()
         {
+            await AssertAddAction(RumUserActionType.Tap, "tap", "Tapped Download");
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task AddClickAction()
+        {
+            await AssertAddAction(RumUserActionType.Click, "click", "Clicked Download");
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task StartAndStopAction()
+        {
+            await AssertStartAndStopAction(RumUserActionType.Scroll, "scroll", "Scrolled Gallery");
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task StartAndStopClickAction()
+        {
+            await AssertStartAndStopAction(RumUserActionType.Click, "click", "Clicked Gallery");
+        }
+
+        private async Task AssertAddAction(RumUserActionType type, string expectedType, string name)
+        {
             var viewKey = StartView();
 
-            DatadogSdk.Instance.Rum.AddAction(RumUserActionType.Tap, "Tapped Download", new()
+            DatadogSdk.Instance.Rum.AddAction(type, name, new()
             {
                 { "action_id", "download-123" },
                 { "action_state", "completed" },
@@ -30,25 +56,23 @@ namespace Datadog.Unity.Tests.Integration.Rum
             RumScenario.CloseView(viewKey);
             var received = await MockServer.WaitForClosedView(viewKey, visit => visit.ActionEvents.Count >= 1);
             var action = received.Result.ActionEvents.Single();
-            AssertAction(action, "tap", "Tapped Download");
+            AssertAction(action, expectedType, name);
             Assert.AreEqual("download-123", action.Attributes?["action_id"]?.Value<string>());
             Assert.AreEqual("completed", action.Attributes?["action_state"]?.Value<string>());
         }
 
-        [Test]
-        [Category("integration")]
-        public async Task StartAndStopAction()
+        private async Task AssertStartAndStopAction(RumUserActionType type, string expectedType, string name)
         {
             var viewKey = StartView();
             var rum = DatadogSdk.Instance.Rum;
 
-            rum.StartAction(RumUserActionType.Scroll, "Scrolled Gallery", new()
+            rum.StartAction(type, name, new()
             {
                 { "action_id", "gallery-123" },
                 { "action_state", "scrolling" },
             });
 
-            rum.StopAction(RumUserActionType.Scroll, "Scrolled Gallery", new()
+            rum.StopAction(type, name, new()
             {
                 { "completion_reason", "gesture_ended" },
                 { "action_state", "completed" },
@@ -57,7 +81,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             RumScenario.CloseView(viewKey);
             var received = await MockServer.WaitForClosedView(viewKey, visit => visit.ActionEvents.Count >= 1);
             var action = received.Result.ActionEvents.Single();
-            AssertAction(action, "scroll", "Scrolled Gallery");
+            AssertAction(action, expectedType, name);
             Assert.AreEqual("gallery-123", action.Attributes?["action_id"]?.Value<string>());
             Assert.AreEqual("gesture_ended", action.Attributes?["completion_reason"]?.Value<string>());
             Assert.AreEqual(
