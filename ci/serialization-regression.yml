@@ -1,0 +1,31 @@
+flags-serialization-regression:
+  extends: .needs-unity-license
+  stage: integration-test
+  image: "$MAC_IMAGE"
+  tags: ["macos:tart"]
+  needs: []
+  timeout: 2h
+  rules:
+    - changes:
+        - tools/serialization_regression/**/*
+        - packages/Datadog.Unity/Runtime/Flags/**/*
+        - ci/serialization-regression.yml
+  parallel:
+    matrix:
+      - FLAGS_BACKEND: [mono, il2cpp]
+  script:
+    - !reference [.shared, init-scripts]
+    - brew install --cask unity-cli
+    - unity --version
+    # A shallow checkout may not contain the historical preservation fix.
+    - git cat-file -e a4dac4e842d113fbb81e5b560070d7d690547b81^ || git fetch --no-tags --depth=2 https://github.com/DataDog/dd-sdk-unity.git a4dac4e842d113fbb81e5b560070d7d690547b81
+    - python tools/serialization_regression/ci.py --backend "$FLAGS_BACKEND" --output "regression-results/$FLAGS_BACKEND"
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    paths:
+      - regression-results/*/environment.json
+      - regression-results/*/results.json
+      - regression-results/*/*/result.json
+      - regression-results/*/*/build.log
+      - regression-results/*/*/player.log

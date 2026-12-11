@@ -3,6 +3,7 @@ include:
   - local: ci/shared.yml
   - local: ci/build-image.yml
   - local: ci/test.yml
+  - local: ci/serialization-regression.yml
   - local: ci/package.yml
   - local: ci/release.yml
 

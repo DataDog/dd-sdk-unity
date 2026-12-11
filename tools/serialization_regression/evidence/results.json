@@ -1,0 +1,77 @@
+[
+  {
+    "case": "before-disabled",
+    "revision": "dfff9861c60b41caea4bdc86ba36683906a73644",
+    "backend": "mono",
+    "stripping": "disabled",
+    "exit_code": 0,
+    "passed": true,
+    "requests": [
+      {
+        "path": "/empty-attributes",
+        "body": "{\"data\":{\"type\":\"precompute-assignments-request\",\"attributes\":{\"env\":{\"name\":\"integration-test\",\"dd_env\":\"integration-test\"},\"subject\":{\"targeting_key\":\"synthetic-subject\"}}}}",
+        "bytes": 175,
+        "valid": true,
+        "error": null
+      },
+      {
+        "path": "/attributes",
+        "body": "{\"data\":{\"type\":\"precompute-assignments-request\",\"attributes\":{\"env\":{\"name\":\"integration-test\",\"dd_env\":\"integration-test\"},\"subject\":{\"targeting_key\":\"synthetic-subject\",\"targeting_attributes\":{\"plan\":\"premium\"}}}}}",
+        "bytes": 217,
+        "valid": true,
+        "error": null
+      }
+    ],
+    "fetcher_sha256": "0f0cc0d03ae57b00857468a3e82fe03c56443210b392f8341be23217eedb37f7"
+  },
+  {
+    "case": "before-high",
+    "revision": "dfff9861c60b41caea4bdc86ba36683906a73644",
+    "backend": "mono",
+    "stripping": "high",
+    "exit_code": 0,
+    "passed": false,
+    "requests": [
+      {
+        "path": "/empty-attributes",
+        "body": "{}",
+        "bytes": 2,
+        "valid": false,
+        "error": "KeyError('data')"
+      },
+      {
+        "path": "/attributes",
+        "body": "{}",
+        "bytes": 2,
+        "valid": false,
+        "error": "KeyError('data')"
+      }
+    ],
+    "fetcher_sha256": "0f0cc0d03ae57b00857468a3e82fe03c56443210b392f8341be23217eedb37f7"
+  },
+  {
+    "case": "fixed-high",
+    "revision": "a4dac4e842d113fbb81e5b560070d7d690547b81",
+    "backend": "mono",
+    "stripping": "high",
+    "exit_code": 0,
+    "passed": true,
+    "requests": [
+      {
+        "path": "/empty-attributes",
+        "body": "{\"data\":{\"type\":\"precompute-assignments-request\",\"attributes\":{\"env\":{\"name\":\"integration-test\",\"dd_env\":\"integration-test\"},\"subject\":{\"targeting_key\":\"synthetic-subject\"}}}}",
+        "bytes": 175,
+        "valid": true,
+        "error": null
+      },
+      {
+        "path": "/attributes",
+        "body": "{\"data\":{\"type\":\"precompute-assignments-request\",\"attributes\":{\"env\":{\"name\":\"integration-test\",\"dd_env\":\"integration-test\"},\"subject\":{\"targeting_key\":\"synthetic-subject\",\"targeting_attributes\":{\"plan\":\"premium\"}}}}}",
+        "bytes": 217,
+        "valid": true,
+        "error": null
+      }
+    ],
+    "fetcher_sha256": "69bbea18580deab7c0dc7bd22ecc279f94349f481820269ab8078a15df37d09f"
+  }
+]

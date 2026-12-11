@@ -324,6 +324,14 @@ Write integration tests as `[Test]` methods returning `async Task`. Inherit
 
 [integration-test-base]: ./packages/Datadog.Unity/Tests/Integration/IntegrationTestBase.cs
 
+#### Flags managed-stripping regression
+
+The [stripping comparison](tools/serialization_regression/README.md) builds
+non-development macOS players with Mono and IL2CPP. It captures assignment requests
+from the pre-fix parent, the preservation fix and the current checkout. This covers
+release-player stripping separately from the NUnit player suites. The
+`flags-serialization-regression` CI job uses the existing floating licence.
+
 #### Running integration tests through Editor
 
 To build an integration test player manually from Unity's Test Runner, install the
