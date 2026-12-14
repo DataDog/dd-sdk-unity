@@ -178,8 +178,17 @@ def build_candidate_artifacts():
     return artifacts
 
 
-def logged(command, name, timeout=120):
+def diagnostic_available(command, stream):
+    if shutil.which(command[0]) is not None:
+        return True
+    stream.write((json.dumps({'diagnostic_status': 'unavailable', 'command': command}) + '\n').encode())
+    return False
+
+
+def logged(command, name, timeout=120, *, optional=False):
     with (diagnostics / name).open('wb') as stream:
+        if optional and not diagnostic_available(command, stream):
+            return None
         process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             return process.wait(timeout=timeout)
@@ -281,15 +290,14 @@ def run():
     player = incoming / 'bundle/artifacts/products/player/Probe'
     logged(['uname', '-a'], 'uname.log')
     shutil.copy2('/etc/os-release', diagnostics / 'os-release')
-    if logged(['file', str(player)], 'player-file.log'):
-        raise RuntimeError('Missing player artifact')
+    logged(['file', str(player)], 'player-file.log', optional=True)
     with player.open('rb') as executable:
         header = executable.read(20)
     if (header[:6] != b'\x7fELF\x02\x01' or int.from_bytes(header[18:20], 'little') != 62
             or not os.access(player, os.X_OK)):
         raise RuntimeError('Player must be an executable Linux x64 ELF image')
-    logged(['ldd', str(player)], 'player-ldd.log')
-    logged(['readelf', '-n', str(player)], 'player-notes.log')
+    logged(['ldd', str(player)], 'player-ldd.log', optional=True)
+    logged(['readelf', '-n', str(player)], 'player-notes.log', optional=True)
     with (diagnostics / 'native-images.log').open('wb') as stream:
         images = []
         for path in sorted(incoming.rglob('*')):
@@ -299,7 +307,8 @@ def run():
                         images.append(path)
         for image in images:
             for command in (['file', str(image)], ['readelf', '-n', str(image)], ['ldd', str(image)]):
-                subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=10, check=False)
+                if diagnostic_available(command, stream):
+                    subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, timeout=10, check=False)
     storage = root / 'storage'
     storage.mkdir()
     os.environ.update(XDG_CONFIG_HOME=str(storage / 'config'), XDG_CACHE_HOME=str(storage / 'cache'),
