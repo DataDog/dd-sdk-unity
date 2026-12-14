@@ -9,28 +9,58 @@ export PYTHONPATH="$PWD/tools${PYTHONPATH:+:$PYTHONPATH}"
 
 if [[ "$1" == runtime-dependencies ]]; then
     mkdir -p .build/symbolication-ci/diagnostics
-    privilege=()
-    if [[ $(id -u) != 0 ]]; then
-        if ! command -v sudo >/dev/null; then
-            echo 'Runtime package installation requires root or passwordless sudo in the Linux CI image.' >&2
-            exit 1
-        fi
+    privilege=(env)
+    can_install=false
+    if [[ $(id -u) == 0 ]]; then
+        can_install=true
+    elif command -v sudo >/dev/null && sudo -n true 2>/dev/null; then
         privilege=(sudo -n)
+        can_install=true
     fi
     {
-        "${privilege[@]}" apt-get update
-        libraries=()
-        for library in libglib2.0-0 libcurl4 libasound2 libssl3; do
-            if apt-cache show "${library}t64" >/dev/null 2>&1; then
-                libraries+=("${library}t64")
-            else
-                libraries+=("$library")
+        printf 'CI_JOB_IMAGE=%s\n' "${CI_JOB_IMAGE:-unknown}"
+        id
+        if [[ -f /etc/os-release ]]; then cat /etc/os-release; fi
+        if "$can_install"; then
+            "${privilege[@]}" apt-get update
+            libraries=()
+            for library in libglib2.0-0 libcurl4 libasound2 libssl3; do
+                if apt-cache show "${library}t64" >/dev/null 2>&1; then
+                    libraries+=("${library}t64")
+                else
+                    libraries+=("$library")
+                fi
+            done
+            "${privilege[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                ca-certificates libstdc++6 libgcc-s1 zlib1g libicu-dev libgssapi-krb5-2 libunwind8 \
+                "${libraries[@]}" libx11-6 libxcursor1 libxrandr2 libxi6 libxinerama1 libgl1 \
+                libegl1 libvulkan1 xvfb xauth binutils file
+        else
+            echo 'No root or usable passwordless sudo; using existing image dependencies.'
+            echo 'Actual player launch, complete diagnostics and accepted RUM views determine success.'
+        fi
+        cache=.build/symbolication-ci/diagnostics/ldconfig.txt
+        if command -v ldconfig >/dev/null; then
+            ldconfig -p > "$cache" 2>&1 || true
+        elif [[ -x /sbin/ldconfig ]]; then
+            /sbin/ldconfig -p > "$cache" 2>&1 || true
+        else
+            echo 'ldconfig is unavailable; dependency availability remains unverified.' > "$cache"
+        fi
+        cat "$cache"
+        for family in libcurl libicu libssl libcrypto; do
+            if ! awk -v family="$family" '$1 ~ "^" family {found=1} END {exit !found}' "$cache"; then
+                printf '%s is not listed in the loader cache; availability is unverified.\n' "$family"
             fi
         done
-        "${privilege[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates libstdc++6 libgcc-s1 zlib1g libicu-dev libgssapi-krb5-2 libunwind8 \
-            "${libraries[@]}" libx11-6 libxcursor1 libxrandr2 libxi6 libxinerama1 libgl1 \
-            libegl1 libvulkan1 xvfb xauth binutils file
+        if command -v ldd >/dev/null; then
+            while IFS= read -r library; do
+                printf '\nldd %s\n' "$library"
+                ldd "$library" || true
+            done < <(awk '/lib(curl|icu|ssl|crypto).*=>/ {print $NF}' "$cache" | sort -u)
+        else
+            echo 'ldd is unavailable; actual player launch remains required.'
+        fi
     } 2>&1 | tee .build/symbolication-ci/diagnostics/runtime-dependencies.log
     exit
 fi
