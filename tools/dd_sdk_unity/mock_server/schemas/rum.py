@@ -21,6 +21,17 @@ class _RumSchemaJson(TypedDict):
     decompressed_data: str
 
 
+def decode_rum_events(data: str) -> list[dict[str, Any]]:
+    """Read the array and newline-delimited envelopes used by the native SDKs."""
+    if data.lstrip().startswith('['):
+        events = json.loads(data)
+    else:
+        events = [json.loads(line) for line in data.splitlines() if line.strip()]
+    if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
+        raise ValueError('RUM events must be JSON objects')
+    return events
+
+
 class RUMSchema(Schema):
     name = 'rum'
     pretty_name = 'RUM'
@@ -44,7 +55,7 @@ class RUMSchema(Schema):
         else:
             self.decompressed_data = request.get_data().decode('utf-8')
 
-        self.event_jsons = [json.loads(event) for event in self.decompressed_data.splitlines()]
+        self.event_jsons = decode_rum_events(self.decompressed_data)
         self.stats = [
             Stat(title='number of events', value=f'{len(self.event_jsons)}')
         ]

@@ -1,0 +1,64 @@
+# Temporary investigation jobs. Opt in explicitly; they are absent from normal pipelines.
+symbolication-build-linux-coreclr:
+  extends: .needs-unity-license
+  stage: unit-test
+  image: "$MAC_IMAGE"
+  tags: ["macos:tart"]
+  needs: []
+  rules:
+    - if: '$DD_UNITY_SYMBOLICATION_CAPTURE == "1"'
+  timeout: 1h
+  variables:
+    RUNNER_SCRIPT_TIMEOUT: 50m
+    RUNNER_AFTER_SCRIPT_TIMEOUT: 5m
+    DD_UNITY_CAPTURE_EDITOR: "6000.7.0f1"
+    DD_UNITY_CAPTURE_EXPECTATION: "desktop_errors_unimplemented"
+  script:
+    - mkdir -p .build/symbolication-ci/diagnostics
+    - !reference [.shared, init-scripts]
+    - brew install --cask unity-cli
+    - unity --version
+    - unity self-update --check --format json > .build/symbolication-ci/diagnostics/cli-update.json
+    - set -o pipefail
+    - dd-unity-install-unity "$DD_UNITY_CAPTURE_EDITOR" --modules linux-coreclr 2>&1 | tee .build/symbolication-ci/diagnostics/install.log
+    - dd-unity-manage-sdk-dependencies stage --platform linux 2>&1 | tee .build/symbolication-ci/diagnostics/stage-native-sdk.log
+    - bash ci/symbolication-capture.sh build
+    - bash ci/symbolication-capture.sh archive-build
+  after_script:
+    - if [ ! -f .build/symbolication-build.tar.gz ]; then bash ci/symbolication-capture.sh archive-build || echo "Evidence archive failed; inspect raw diagnostics." >&2; fi
+    - unity license return --yes || true
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    paths:
+      - .build/symbolication-build.tar.gz
+      - .build/symbolication-ci/diagnostics/
+
+symbolication-run-linux-coreclr:
+  stage: integration-test
+  image: "$LINUX_IMAGE"
+  tags: ["arch:amd64"]
+  rules:
+    - if: '$DD_UNITY_SYMBOLICATION_CAPTURE == "1"'
+  needs:
+    - job: symbolication-build-linux-coreclr
+      artifacts: true
+  timeout: 20m
+  variables:
+    RUNNER_SCRIPT_TIMEOUT: 15m
+    RUNNER_AFTER_SCRIPT_TIMEOUT: 3m
+    DD_UNITY_CAPTURE_EXPECTATION: "desktop_errors_unimplemented"
+  script:
+    - !reference [.shared, init-scripts]
+    - bash ci/symbolication-capture.sh runtime-dependencies
+    - bash ci/symbolication-capture.sh run
+    - bash ci/symbolication-capture.sh archive-run
+  after_script:
+    - if [ ! -f .build/symbolication-linux.tar.gz ]; then bash ci/symbolication-capture.sh archive-run || echo "Evidence archive failed; inspect raw diagnostics." >&2; fi
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    paths:
+      - .build/symbolication-linux.tar.gz
+      - .build/symbolication-ci/diagnostics/
+      - .build/symbolication-ci/probes/

@@ -18,6 +18,7 @@ from flask_cors import CORS
 from werkzeug import serving as _serving
 from werkzeug.wrappers import Response
 
+from dd_sdk_unity.mock_server.capture import RequestCapture, begin_capture
 from dd_sdk_unity.mock_server.schemas.raw import RAWSchema
 from dd_sdk_unity.mock_server.schemas.rum import RUMSchema
 from dd_sdk_unity.mock_server.schemas.schema import Schema
@@ -27,6 +28,27 @@ from dd_sdk_unity.scripts.common.inet_addr import get_reachable_inet_addr
 
 app = Flask(__name__)
 CORS(app)
+
+
+@app.before_request
+def capture_incoming_request() -> None:
+    if request.endpoint in ('generic_get', 'generic_post'):
+        flask.g.request_capture = begin_capture(request)
+
+
+@app.after_request
+def complete_request_capture(response: flask.Response) -> flask.Response:
+    capture: RequestCapture | None = flask.g.get('request_capture')
+    if capture is not None:
+        capture.complete(response.status_code)
+    return response
+
+
+@app.teardown_request
+def complete_failed_request_capture(error: BaseException | None) -> None:
+    capture: RequestCapture | None = flask.g.get('request_capture')
+    if error is not None and capture is not None and not capture.completed:
+        capture.complete(500, error)
 
 
 @app.route('/_healthcheck')

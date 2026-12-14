@@ -1,15 +1,28 @@
 include:
-  - 'https://gitlab-templates.ddbuild.io/slack-notifier/v3-sdm/template.yml'
+  - remote: 'https://gitlab-templates.ddbuild.io/slack-notifier/v3-sdm/template.yml'
+    rules:
+      - if: '$DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
   - local: ci/shared.yml
   - local: ci/build-image.yml
+    rules:
+      - if: '$DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
   - local: ci/test.yml
+    rules:
+      - if: '$DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
+  - local: ci/symbolication-capture.yml
   - local: ci/package.yml
+    rules:
+      - if: '$DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
   - local: ci/release.yml
+    rules:
+      - if: '$DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
 
 workflow:
   auto_cancel:
     on_new_commit: interruptible
   rules:
+    - if: '$CI_COMMIT_BRANCH == "abrooks/unity-symbolication-capture" && $DD_UNITY_SYMBOLICATION_CAPTURE != "1"'
+      when: never
     - when: always
 
 default:
@@ -43,7 +56,10 @@ notify-pipeline-succeeded:
   image: "$BUILDENV_REGISTRY/images/docker:24.0.4-gbi-focal"
   when: on_success
   except:
-    - schedules
-    - develop
+    refs:
+      - schedules
+      - develop
+    variables:
+      - '$DD_UNITY_SYMBOLICATION_CAPTURE == "1"'
   script:
     - echo "Pipeline did succeed"
