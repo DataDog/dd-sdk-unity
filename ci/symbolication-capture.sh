@@ -38,6 +38,66 @@ if [[ "$1" == runtime-dependencies ]]; then
         else
             echo 'No root or usable passwordless sudo; using existing image dependencies.'
             echo 'Actual player launch, complete diagnostics and accepted RUM views determine success.'
+            runtime_deps="$PWD/.build/symbolication-ci/runtime-deps"
+            mkdir -p "$runtime_deps/apt/lists/partial" "$runtime_deps/apt/cache/archives/partial" \
+                "$runtime_deps/debs"
+            apt_options=(-o "Dir::State::Lists=$runtime_deps/apt/lists" \
+                -o "Dir::Cache=$runtime_deps/apt/cache" -o Debug::NoLocking=1)
+            apt-get "${apt_options[@]}" update
+            icu_package=$(apt-cache "${apt_options[@]}" pkgnames libicu \
+                | awk '/^libicu[0-9]+$/' | sort -V | tail -n 1)
+            if [[ -z "$icu_package" ]]; then
+                echo 'No distro ICU runtime package found in the task-owned APT lists.' >&2
+                exit 1
+            fi
+            apt-cache "${apt_options[@]}" policy "$icu_package" > "$runtime_deps/package-policy.txt"
+            icu_version=$(awk '/Candidate:/ {print $2}' "$runtime_deps/package-policy.txt")
+            if [[ -z "$icu_version" || "$icu_version" == '(none)' ]]; then
+                echo "No candidate version for $icu_package." >&2
+                exit 1
+            fi
+            apt-cache "${apt_options[@]}" show "$icu_package=$icu_version" > "$runtime_deps/package.txt"
+            (
+                cd "$runtime_deps/debs"
+                apt-get "${apt_options[@]}" --print-uris download "$icu_package=$icu_version" \
+                    > "$runtime_deps/source-uris.txt"
+                apt-get "${apt_options[@]}" download "$icu_package=$icu_version"
+            )
+            for package in "$runtime_deps"/debs/*.deb; do
+                dpkg-deb -x "$package" "$runtime_deps"
+            done
+            python3 - "$runtime_deps" "$icu_package" "$icu_version" <<'ICU_METADATA'
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+expected = re.search(r'^SHA256: ([0-9a-fA-F]{64})$', (root / 'package.txt').read_text(), re.M)
+packages = list((root / 'debs').glob('*.deb'))
+if len(packages) != 1 or expected is None:
+    raise RuntimeError('Expected one ICU package with repository SHA256 metadata')
+digest = hashlib.sha256(packages[0].read_bytes()).hexdigest()
+if digest.lower() != expected[1].lower():
+    raise RuntimeError('Downloaded ICU package SHA256 differs from repository metadata')
+libraries = [path for path in (root / 'usr/lib/x86_64-linux-gnu').glob('libicu*.so.*')
+             if path.is_file() and not path.is_symlink()]
+if not libraries:
+    raise RuntimeError('ICU package contains no x64 runtime libraries')
+metadata = dict(package=sys.argv[2], version=sys.argv[3], deb=packages[0].name, sha256=digest,
+                repository_sha256_matches=True, source_uris=(root / 'source-uris.txt').read_text(),
+                libraries=[dict(path=str(path.relative_to(root)), size=path.stat().st_size,
+                                sha256=hashlib.sha256(path.read_bytes()).hexdigest()) for path in libraries])
+(root / 'package-provenance.json').write_text(json.dumps(metadata, indent=2) + '\n')
+ICU_METADATA
+            if command -v ldd >/dev/null; then
+                for library in "$runtime_deps"/usr/lib/x86_64-linux-gnu/libicu*.so.*; do
+                    printf '\nldd %s\n' "$library"
+                    LD_LIBRARY_PATH="$runtime_deps/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+                        ldd "$library" || true
+                done
+            fi
         fi
         cache=.build/symbolication-ci/diagnostics/ldconfig.txt
         if command -v ldconfig >/dev/null; then
@@ -333,6 +393,10 @@ def run():
                 env = dict(os.environ, DD_UNITY_CAPTURE_ID=capture_id, DD_UNITY_CAPTURE_MODE=mode,
                            DD_UNITY_CAPTURE_DIR=str(directory), DD_UNITY_CAPTURE_ENDPOINT=endpoint,
                            DD_UNITY_CAPTURE_WAIT_SECONDS='15', DD_UNITY_CAPTURE_PREVIOUS_ID=crashed_id or '')
+                runtime_libraries = root / 'runtime-deps/usr/lib/x86_64-linux-gnu'
+                if runtime_libraries.is_dir():
+                    env['LD_LIBRARY_PATH'] = str(runtime_libraries) + (
+                        os.pathsep + env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
                 with (directory / 'console.log').open('wb') as console:
                     process = subprocess.Popen([str(player), '-batchmode', '-nographics', '-logFile',
                                                 str(directory / 'player.log')], env=env,
@@ -396,7 +460,8 @@ def archive(kind):
         source = repo / 'samples/Datadog Sample/Packages' / name
         if source.is_file():
             shutil.copy2(source, diagnostics / f'package-at-archive-{name}')
-    names = ('products', 'diagnostics') if kind == 'build' else ('input', 'diagnostics', 'probes', 'requests', 'storage')
+    names = ('products', 'diagnostics') if kind == 'build' else (
+        'input', 'diagnostics', 'probes', 'requests', 'storage', 'runtime-deps')
     artifacts = [BundleArtifact(name, root / name, name,
                                'retained' if (root / name).exists() else 'not_found') for name in names]
     if kind == 'build':
