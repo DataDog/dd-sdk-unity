@@ -39,6 +39,9 @@ namespace Datadog.Unity.Rum
         Put,
         Delete,
         Patch,
+        Connect,
+        Options,
+        Trace,
     }
 
     /// <summary>

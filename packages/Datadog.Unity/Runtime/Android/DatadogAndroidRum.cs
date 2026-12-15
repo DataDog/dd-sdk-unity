@@ -206,6 +206,9 @@ namespace Datadog.Unity.Android
                 RumHttpMethod.Put => "PUT",
                 RumHttpMethod.Delete => "DELETE",
                 RumHttpMethod.Patch => "PATCH",
+                RumHttpMethod.Connect => "CONNECT",
+                RumHttpMethod.Options => "OPTIONS",
+                RumHttpMethod.Trace => "TRACE",
                 _ => "GET"
             };
             using var resourceMethodClass = new AndroidJavaClass("com.datadog.android.rum.RumResourceMethod");
