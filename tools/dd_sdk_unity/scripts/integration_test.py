@@ -56,7 +56,11 @@ def _integration_test_env(project_path: str, platform: TargetPlatform, target: D
         if prepared:
             environment.stop(process)
 
-def integration_test(unity_version_prefix: str, project_path: str, platform: TargetPlatform, target: DeviceTarget, out_junit_path_pattern: str, test_filters: list[str] | None = None) -> int:
+def integration_test(
+    unity_version_prefix: str, project_path: str, platform: TargetPlatform,
+    target: DeviceTarget, out_junit_path_pattern: str, test_filters: list[str] | None = None,
+    *, android_architecture: str | None = None,
+) -> int:
     log = init_logger()
 
     # Check to see if we have the requisite Unity version installed
@@ -107,11 +111,15 @@ def integration_test(unity_version_prefix: str, project_path: str, platform: Tar
             export_path.parent.mkdir(parents=True, exist_ok=True)
             args += ['-buildPlayerPath', str(export_path.parent)]
         with TemporaryDirectory(prefix='datadog-integration-tests-') as settings_directory:
+            settings: dict[str, str] = {}
             if platform == 'ios':
+                settings['iOSTargetSDK'] = 'SimulatorSDK' if target == 'simulator' else 'DeviceSDK'
+            elif platform == 'android' and android_architecture:
+                log.info(f'Android test player architecture: {android_architecture}')
+                settings['architecture'] = android_architecture
+            if settings:
                 settings_path = Path(settings_directory) / 'TestSettings.json'
-                settings_path.write_text(json.dumps({
-                    'iOSTargetSDK': 'SimulatorSDK' if target == 'simulator' else 'DeviceSDK',
-                }))
+                settings_path.write_text(json.dumps(settings))
                 args += ['-testSettingsFile', str(settings_path)]
             exitcode = unity_install.run_batchmode(project_path, *args, log_path=log_abspath)
         if split:
@@ -176,14 +184,21 @@ def main() -> int:
     parser.add_argument('--unity-version', '-u', default=__default_test_project_unity_version__, help='The target version of Unity to build with; may be a partial specifier (e.g. "6000", "2023.3")')
     parser.add_argument('--project', '-p', default=__default_test_project_root__, help="Path to the root directory of the Unity project to load; defaults to 'samples/Demo Data' in this repo")
     parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos'], required=True, help='The platform to build a test player for')
+    parser.add_argument('--android-architecture', choices=['ARMv7', 'ARM64', 'X86_64'], help='Override the Android test player architecture (default: use project settings)')
     parser.add_argument('--target', choices=['simulator', 'device'], default='simulator', help="Mobile platforms only: whether to run on an emulated or physical device. If set to 'simulator' (default), this script will run the required emulator automatically; if set to 'device', you must have a phone connected and ready for debugging.")
     parser.add_argument('--out-junit-path-pattern', '-o', default='integration-test-%(platform)s.xml', help='Path where JUnit-formatted results will be written, relative to working directory')
     parser.add_argument('-filter', dest='test_filters', type=parse_test_filters,
                         help='Comma-separated test names or patterns. Category remains integration.')
     args = parser.parse_args()
+    if args.android_architecture and args.platform != 'android':
+        parser.error('--android-architecture requires --platform android')
 
     def interrupted(signum: int, frame: FrameType | None) -> None:
         raise KeyboardInterrupt('Integration tests interrupted')
 
     signal.signal(signal.SIGTERM, interrupted)
-    return integration_test(args.unity_version, args.project, args.platform, args.target, args.out_junit_path_pattern, args.test_filters)
+    return integration_test(
+        args.unity_version, args.project, args.platform, args.target,
+        args.out_junit_path_pattern, args.test_filters,
+        android_architecture=args.android_architecture,
+    )
