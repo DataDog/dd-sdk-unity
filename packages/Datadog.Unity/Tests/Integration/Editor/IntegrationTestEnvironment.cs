@@ -75,7 +75,11 @@ namespace Datadog.Unity.Tests.Integration
             Settings.Restore();
             var serverState = RunMockServer("start");
             Settings.Apply(serverState.Endpoint);
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            // Contact the local test server directly, including behind a CI proxy.
+            using var client = new HttpClient(new HttpClientHandler { UseProxy = false })
+            {
+                Timeout = TimeSpan.FromSeconds(10),
+            };
             client.GetStringAsync($"{serverState.Endpoint}/reset").GetAwaiter().GetResult();
         }
 

@@ -110,7 +110,10 @@ namespace Datadog.Unity.WebGL
                 RumHttpMethod.Delete => "DELETE",
                 RumHttpMethod.Head => "HEAD",
                 RumHttpMethod.Patch => "PATCH",
-                _ => "get",
+                RumHttpMethod.Connect => "CONNECT",
+                RumHttpMethod.Options => "OPTIONS",
+                RumHttpMethod.Trace => "TRACE",
+                _ => "GET",
             };
         }
 
