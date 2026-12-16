@@ -66,7 +66,6 @@
     - unity license return --yes || true
 
 .linux-unity-integration-test:
-  extends: .needs-unity-license
   stage: integration-test
   timeout: 1h
   variables:

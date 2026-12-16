@@ -55,7 +55,7 @@ unit-test:
       - 7
 
 integration-test-android:
-  extends: .linux-unity-integration-test
+  extends: [.needs-unity-license, .linux-unity-integration-test]
   image: "$ANDROID_IMAGE"
   tags:
     - kvm:amd64
@@ -129,7 +129,7 @@ integration-test-ios:
       - 198
 
 integration-test-linux:
-  extends: .linux-unity-integration-test
+  extends: [.needs-unity-license, .linux-unity-integration-test]
   image: "$LINUX_DESKTOP_IMAGE"
   tags:
     - arch:amd64
