@@ -162,12 +162,14 @@ integration-test-linux:
     - dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules linux-il2cpp
     - dd-unity-manage-sdk-dependencies stage --platform linux
     - |
-      # The Linux player must contact the mock intake directly on this pod.
+      # Unity uses UNITY_NOPROXY; the native SDK uses the standard curl variables.
+      MOCK_SERVER_HOST="$(python -c 'from dd_sdk_unity.scripts.common.inet_addr import get_reachable_inet_addr; print(get_reachable_inet_addr())')"
       export no_proxy="${no_proxy:-${NO_PROXY:-}}"
       if [ "$no_proxy" != "*" ]; then
-        export no_proxy="${no_proxy:+$no_proxy,}$(hostname -i | tr ' ' ',')"
+        export no_proxy="${no_proxy:+$no_proxy,}$MOCK_SERVER_HOST"
       fi
       export NO_PROXY="$no_proxy"
+      export UNITY_NOPROXY="$no_proxy"
     - xvfb-run -a -s "-screen 0 1280x720x24" dd-unity-integration-test --platform linux --unity-version "$UNITY_VERSION_PARTIAL" --project "$PROJECT_PATH"
   artifacts:
     when: always
