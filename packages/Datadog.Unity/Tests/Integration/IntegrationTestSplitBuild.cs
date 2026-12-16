@@ -30,7 +30,8 @@ namespace Datadog.Unity.Tests.Integration
             var webgl = options.target == BuildTarget.WebGL;
             var iosSimulator = options.target == BuildTarget.iOS &&
                 PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
-            if (!Application.isBatchMode || (!webgl && !iosSimulator))
+            var macos = options.target == BuildTarget.StandaloneOSX;
+            if (!Application.isBatchMode || (!webgl && !iosSimulator && !macos))
             {
                 return options;
             }
@@ -44,7 +45,8 @@ namespace Datadog.Unity.Tests.Integration
                 options.locationPathName = Path.GetDirectoryName(options.locationPathName);
             }
 
-            options.options &= ~(BuildOptions.AutoRunPlayer | BuildOptions.ConnectToHost);
+            options.options &= ~(BuildOptions.AutoRunPlayer | BuildOptions.ConnectToHost |
+                                 BuildOptions.WaitForPlayerConnection);
 
             // Include the runtime result callback only in this exported player.
             options.extraScriptingDefines = (options.extraScriptingDefines ?? Array.Empty<string>())
