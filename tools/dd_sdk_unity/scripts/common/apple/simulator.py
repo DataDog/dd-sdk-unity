@@ -9,19 +9,16 @@ import plistlib
 import shlex
 import subprocess
 import sys
-import time
 import uuid
-from collections.abc import Iterable
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from dd_sdk_unity.scripts.common.apple.xcode import run_xcodebuild
 from dd_sdk_unity.scripts.common.log import get_default_logger
+from dd_sdk_unity.scripts.common.native_player import run_native_player
 from dd_sdk_unity.scripts.common.shell import stop_process
-from dd_sdk_unity.scripts.common.xslt import collect_results
 
 RESULT_FILENAME = 'nunit-integration-test-ios.xml'
-PLAYER_RESULTS_TIMEOUT = 600
 
 
 class _SimulatorRuntime(TypedDict):
@@ -68,14 +65,6 @@ def _simulator_type(runtimes: list[_SimulatorRuntime], devices: dict[str, list[_
     raise RuntimeError('No available iOS runtime with an iPhone device type; check simctl list devices available')
 
 
-def _print_player_progress(reader: Iterable[str]) -> None:
-    log = get_default_logger()
-    for line in reader:
-        marker = line.find('[Integration tests]')
-        if marker >= 0:
-            log.info(line[marker:].rstrip())
-
-
 def run_simulator_tests(export_path: str | Path, nunit_path: str | Path, log_path: str | Path) -> None:
     log = get_default_logger()
     export_path = Path(export_path)
@@ -87,8 +76,7 @@ def run_simulator_tests(export_path: str | Path, nunit_path: str | Path, log_pat
     udid = _capture('xcrun', 'simctl', 'create', 'Datadog Integration Tests ' + uuid.uuid4().hex[:8],
                     device_type, runtime)
     log.info(f'Created owned iOS Simulator {udid}, runtime {runtime}')
-    launch = None
-    bundle_id = None
+    cleanup_errors = []
     try:
         derived = export_path.parent / 'ios-derived-data'
         workspace = export_path / 'Unity-iPhone.xcworkspace'
@@ -107,54 +95,23 @@ def run_simulator_tests(export_path: str | Path, nunit_path: str | Path, log_pat
         _run(['xcrun', 'simctl', 'install', udid, str(apps[0])], log_path)
         container = Path(_capture('xcrun', 'simctl', 'get_app_container', udid, bundle_id, 'data'))
         result_path = container / 'Documents' / RESULT_FILENAME
-        # Never accept XML left by an earlier app execution.
-        result_path.unlink(missing_ok=True)
-        result_path.with_suffix('.xml.tmp').unlink(missing_ok=True)
-        player_log = Path(log_path).with_name(Path(log_path).stem + '-player.log')
-        log.info(f'Launching {bundle_id} via simctl; player log: {player_log}')
-        with player_log.open('w') as output, player_log.open(errors='replace') as reader:
-            launch_command = ['xcrun', 'simctl', 'launch', '--console-pty', udid, bundle_id]
-            with Path(log_path).open('a') as native_log:
-                native_log.write('$ ' + shlex.join(launch_command) + '\n')
-            launch = subprocess.Popen(launch_command,
-                                      stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                      start_new_session=True)
-            started = time.monotonic()
-            deadline = started + PLAYER_RESULTS_TIMEOUT
-            next_status = started + 60
-            while True:
-                _print_player_progress(reader)
-                if result_path.is_file():
-                    break
-                if launch.poll() is not None:
-                    # The file is moved into place before the app requests quit.
-                    if result_path.is_file():
-                        break
-                    raise RuntimeError(f'Simulator console launcher exited with {launch.returncode} before writing NUnit XML; see {player_log}')
-                if time.monotonic() >= deadline:
-                    raise RuntimeError(f'Simulator player did not write NUnit results within 10 minutes; see {player_log}')
-                if time.monotonic() >= next_status:
-                    log.info(f'Waiting for NUnit results from Simulator {udid}; player log: {player_log}')
-                    next_status = time.monotonic() + 60
-                time.sleep(0.2)
-            _print_player_progress(reader)
-            collect_results(result_path, nunit_path)
-            log.info(f'Collected Simulator NUnit results: {nunit_path}')
-    finally:
-        primary_error = sys.exc_info()[0] is not None
-        cleanup_errors = []
-        if launch is not None:
+        log_path = Path(log_path)
+        player_log = log_path.with_name(log_path.stem + '-player.log')
+
+        def terminate_player() -> None:
             try:
-                if bundle_id:
-                    subprocess.run(['xcrun', 'simctl', 'terminate', udid, bundle_id], timeout=15, check=False,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(['xcrun', 'simctl', 'terminate', udid, bundle_id], timeout=15, check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except (OSError, subprocess.TimeoutExpired) as error:
                 cleanup_errors.append(str(error))
-            finally:
-                try:
-                    stop_process(launch)
-                except (OSError, subprocess.TimeoutExpired) as error:
-                    cleanup_errors.append(str(error))
+
+        run_native_player(
+            ['xcrun', 'simctl', 'launch', '--console-pty', udid, bundle_id],
+            result_path, nunit_path, player_log, child_env_prefix='SIMCTL_CHILD_',
+            terminate_player=terminate_player,
+        )
+    finally:
+        primary_error = sys.exc_info()[0] is not None
         # The simulator was created by this run, so never shut down a user's device.
         try:
             subprocess.run(['xcrun', 'simctl', 'shutdown', udid], timeout=30, check=False,

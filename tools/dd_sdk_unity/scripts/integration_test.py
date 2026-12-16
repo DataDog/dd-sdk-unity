@@ -30,6 +30,7 @@ from dd_sdk_unity.scripts.common.unity import (
 )
 from dd_sdk_unity.scripts.common.xslt import transform_nunit_to_junit
 from dd_sdk_unity.scripts.integration_test_setup import IntegrationTestEnvironment
+from dd_sdk_unity.tests.macos import run_macos_tests
 from dd_sdk_unity.tests.webgl import run_webgl_tests
 from dd_sdk_unity.tests.windows import run_windows_tests
 
@@ -104,7 +105,7 @@ def integration_test(
         ]
         if test_filters:
             args += ['-testFilter', ';'.join(test_filters)]
-        split = platform in ('webgl', 'windows') or (platform == 'ios' and target == 'simulator')
+        split = platform in ('webgl', 'macos', 'windows') or (platform == 'ios' and target == 'simulator')
         if split:
             export_path = Path(project_path).resolve() / 'Build/DatadogIntegrationTests/PlayerWithTests'
             if export_path.exists():
@@ -135,6 +136,10 @@ def integration_test(
                 log.info('Unity export finished; running the Windows test player.')
                 run_windows_tests(export_path, nunit_abspath,
                                   Path(log_abspath).with_name(junit_filename_noext + '-player.log'))
+            elif platform == 'macos':
+                log.info('Unity export finished; running the macOS test player.')
+                run_macos_tests(export_path, nunit_abspath,
+                                Path(log_abspath).with_name(junit_filename_noext + '-player.log'))
             else:
                 log.info('Unity export finished; compiling and running the test player.')
                 run_simulator_tests(export_path, nunit_abspath,

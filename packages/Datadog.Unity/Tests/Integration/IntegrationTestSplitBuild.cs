@@ -30,8 +30,9 @@ namespace Datadog.Unity.Tests.Integration
             var webgl = options.target == BuildTarget.WebGL;
             var iosSimulator = options.target == BuildTarget.iOS &&
                 PlayerSettings.iOS.sdkVersion == iOSSdkVersion.SimulatorSDK;
+            var macos = options.target == BuildTarget.StandaloneOSX;
             var windows = options.target == BuildTarget.StandaloneWindows64;
-            if (!Application.isBatchMode || (!webgl && !iosSimulator && !windows))
+            if (!Application.isBatchMode || (!webgl && !iosSimulator && !macos && !windows))
             {
                 return options;
             }

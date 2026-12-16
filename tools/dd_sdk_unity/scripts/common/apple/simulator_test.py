@@ -12,15 +12,17 @@ from pathlib import Path
 
 import pytest
 
+from dd_sdk_unity.scripts.common import native_player
 from dd_sdk_unity.scripts.common.apple import simulator
 from dd_sdk_unity.scripts.common.log import init_logger
+from dd_sdk_unity.scripts.common.xslt import collect_results
 
 FIXTURES = Path(__file__).with_name('fixtures')
 
 
 def test_collect_results_matches_expected_nunit(tmp_path):
     result = tmp_path / 'nunit.xml'
-    simulator.collect_results(FIXTURES / 'runtime-suite-given.xml', result)
+    collect_results(FIXTURES / 'runtime-suite-given.xml', result)
     expected = FIXTURES / 'runtime-suite-expected.xml'
     assert ET.canonicalize(from_file=result, strip_text=True) == ET.canonicalize(from_file=expected, strip_text=True)
 
@@ -30,7 +32,7 @@ def test_empty_wrong_or_partial_result_is_rejected(tmp_path, text):
     source = tmp_path / 'player.xml'
     source.write_text(text)
     with pytest.raises((RuntimeError, ET.ParseError)):
-        simulator.collect_results(source, tmp_path / 'nunit.xml')
+        collect_results(source, tmp_path / 'nunit.xml')
 
 
 def test_simulator_selection_uses_available_runtime_not_fixed_version():
@@ -123,11 +125,18 @@ def test_hung_player_times_out_and_cleans_owned_simulator(tmp_path, monkeypatch)
     monkeypatch.setattr(simulator, '_capture', capture)
     monkeypatch.setattr(simulator, 'run_xcodebuild', lambda *args: None)
     monkeypatch.setattr(simulator, '_run', lambda *args: None)
-    monkeypatch.setattr(simulator.subprocess, 'Popen', lambda *args, **kwargs: player)
+    def launch(command, **kwargs):
+        assert command == ['xcrun', 'simctl', 'launch', '--console-pty', 'owned-simulator', 'test.bundle']
+        assert kwargs['env']['SIMCTL_CHILD_DATADOG_TEST_RESULTS_PATH'] == str(
+            container / 'Documents' / simulator.RESULT_FILENAME
+        )
+        return player
+
+    monkeypatch.setattr(native_player.subprocess, 'Popen', launch)
     monkeypatch.setattr(simulator.subprocess, 'run', run)
-    monkeypatch.setattr(simulator, 'stop_process', lambda process: cleanup.append(process))
-    monkeypatch.setattr(simulator.time, 'monotonic', lambda: elapsed)
-    monkeypatch.setattr(simulator.time, 'sleep', sleep)
+    monkeypatch.setattr(native_player, 'stop_process', lambda process: cleanup.append(process))
+    monkeypatch.setattr(native_player.time, 'monotonic', lambda: elapsed)
+    monkeypatch.setattr(native_player.time, 'sleep', sleep)
 
     with pytest.raises(RuntimeError, match='did not write NUnit results within 10 minutes'):
         simulator.run_simulator_tests(export, tmp_path / 'nunit.xml', tmp_path / 'native.log')

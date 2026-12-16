@@ -51,15 +51,11 @@ namespace Datadog.Unity.Tests.Integration
                 DDTests_SetResult(text.ToString());
             }
 #else
-#if UNITY_STANDALONE_WIN
             var path = Environment.GetEnvironmentVariable("DATADOG_TEST_RESULTS_PATH");
             if (!Path.IsPathRooted(path))
             {
                 throw new InvalidOperationException("DATADOG_TEST_RESULTS_PATH must be an absolute path.");
             }
-#else
-            var path = Path.Combine(Application.persistentDataPath, "nunit-integration-test-ios.xml");
-#endif
             var temporary = path + ".tmp";
             using (var writer = XmlWriter.Create(temporary, new XmlWriterSettings { Indent = true }))
             {
