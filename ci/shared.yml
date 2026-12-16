@@ -12,6 +12,16 @@
   install-unity-linux:
     - unity --version
     - dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules android
+  mock-server-proxy:
+    - |
+      # Unity uses UNITY_NOPROXY; the native SDK uses the standard curl variables.
+      MOCK_SERVER_HOST="$(python -c 'from dd_sdk_unity.scripts.common.inet_addr import get_reachable_inet_addr; print(get_reachable_inet_addr())')"
+      export no_proxy="${no_proxy:-${NO_PROXY:-}}"
+      if [ "$no_proxy" != "*" ]; then
+        export no_proxy="${no_proxy:+$no_proxy,}$MOCK_SERVER_HOST"
+      fi
+      export NO_PROXY="$no_proxy"
+      export UNITY_NOPROXY="$no_proxy"
   demo-config:
     - |
       DEMO_CLIENT_TOKEN="$(ci-identities-ci-job-client secrets read demo_client_token value 2>/dev/null)" || {
@@ -54,3 +64,15 @@
     - ls -la "$UNITY_SUPPORT_PATH"
   after_script:
     - unity license return --yes || true
+
+.linux-unity-integration-test:
+  extends: .needs-unity-license
+  stage: integration-test
+  timeout: 1h
+  variables:
+    KUBERNETES_CPU_REQUEST: '8'
+    KUBERNETES_CPU_LIMIT: '8'
+    KUBERNETES_MEMORY_REQUEST: 16Gi
+    KUBERNETES_MEMORY_LIMIT: 32Gi
+    RUNNER_SCRIPT_TIMEOUT: 50m
+    UNITY_SUPPORT_PATH: /usr/share/unity3d/config
