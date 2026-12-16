@@ -224,11 +224,7 @@ namespace Datadog.Unity.Tests.Integration.Logs
             const string stack = "FingerprintLogError: Fingerprint operation failed\n" +
                 "  at FingerprintRegression.Send @ https://example.invalid/fingerprint.js:12:34";
             var attributes = new Dictionary<string, object>();
-#if !UNITY_WEBGL
             attributes["_dd.error.fingerprint"] = "fingerprint-log-group";
-#else
-            // TODO(RUM-20773): Restore fingerprint-triggered delivery coverage after the JS bridge fix.
-#endif
             logger.Error(message, attributes, new ErrorInfo(kind, errorMessage, stack));
 
             var received = await MockServer.WaitFor(
@@ -275,10 +271,6 @@ namespace Datadog.Unity.Tests.Integration.Logs
             // Android SDK priorities have no Notice level; Unity forwards Notice as INFO.
             const string expectedNoticeStatus = "info";
             const string expectedCriticalStatus = "critical";
-#elif UNITY_WEBGL
-            // TODO(RUM-20773): Require exact Notice/Critical statuses after the WebGL mapping fix.
-            const string expectedNoticeStatus = "warn";
-            const string expectedCriticalStatus = "error";
 #else
             const string expectedNoticeStatus = "notice";
             const string expectedCriticalStatus = "critical";
