@@ -16,13 +16,18 @@ namespace Datadog.Unity.Desktop
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void InitializeDatadog()
         {
+#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX
+            // Windows and Linux native SDK artifacts are only available for x64.
 #if UNITY_STANDALONE_WIN
-            // TODO(RUM-20814): Enable Windows ARM64 when native SDK artifacts are available.
+            const string platformName = "Windows";
+#else
+            const string platformName = "Linux";
+#endif
             var processArchitecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
             if (processArchitecture != System.Runtime.InteropServices.Architecture.X64)
             {
-                Debug.LogWarning($"[Datadog] Windows {processArchitecture} is not supported. " +
-                    "The Datadog SDK is disabled; use a Windows x64 build to enable it.");
+                Debug.LogWarning($"[Datadog] {platformName} {processArchitecture} is not supported. " +
+                    $"The Datadog SDK is disabled; use a {platformName} x64 build to enable it.");
                 return;
             }
 #endif

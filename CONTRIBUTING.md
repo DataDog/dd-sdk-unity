@@ -307,6 +307,9 @@ dd-unity-integration-test --platform webgl
 
 # Run integration tests in a standalone macOS player
 dd-unity-integration-test --platform macos
+
+# Run integration tests in a standalone Linux x64 player (on Linux)
+dd-unity-integration-test --platform linux
 ```
 
 As with the unit test script, these commands launch the Unity Editor in headless mode to invoke the tests, but the integration test script also performs some additional setup:
@@ -323,6 +326,31 @@ Write integration tests as `[Test]` methods returning `async Task`. Inherit
 [`IntegrationTestBase`][integration-test-base] and use the `integration` category.
 
 [integration-test-base]: ./packages/Datadog.Unity/Tests/Integration/IntegrationTestBase.cs
+
+#### Linux desktop prerequisites
+
+Use an x86_64 Linux host with Unity 2022.3 and Linux IL2CPP Build Support,
+Python 3.14, and the repository's Python tooling. Install the Editor and module
+with `dd-unity-install-unity 2022.3 --modules linux-il2cpp`. Configure a Unity
+license for the user running the tests; CI uses the same floating-license
+configuration as Android.
+
+Install the Editor and player runtime libraries plus the C++ build tools listed
+in `ci/Dockerfile.gitlab`. The player needs an X display even though the Editor
+runs with `-nographics`. On a headless host, install Xvfb, xauth, and Mesa's
+software renderer, then run:
+
+```bash
+dd-unity-manage-sdk-dependencies stage --platform linux
+xvfb-run -a -s "-screen 0 1280x720x24" dd-unity-integration-test --platform linux
+```
+
+The staged C++ SDK supports Linux x64. Linux ARM players leave the SDK disabled.
+Feature flag tests run on desktop. SDK telemetry tests are excluded on desktop;
+RUM resource and error APIs are not implemented on desktop, and their integration
+tests remain enabled. Expect those tests to fail until the APIs are implemented.
+The Linux CI job uses the separate desktop image on an `arch:amd64` runner with
+Xvfb and is allowed to fail while these desktop coverage gaps remain.
 
 #### Running integration tests through Editor
 

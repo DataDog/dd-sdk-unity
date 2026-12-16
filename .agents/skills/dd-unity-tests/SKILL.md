@@ -21,7 +21,7 @@ install path, patch version, simulator ID, IP address, or test count.
 | `--project`, `-p` | Both | Override the project path when requested. |
 | `--unity-version`, `-u` | Both | Select a requested Editor version; accepts a full version or prefix. |
 | `--platform` | Unit | `EditMode` or `PlayMode`; repeat to select both. Omit to run both. |
-| `--platform` | Integration | Required: `android`, `ios`, `webgl`, or `macos`. |
+| `--platform` | Integration | Required: `android`, `ios`, `webgl`, `macos`, or `linux`. |
 | `--target` | Integration | Mobile target: `simulator` (default) or `device` for a connected phone. |
 | `-filter` | Both | Quoted, comma-separated test names or patterns, e.g. `'Fixture.Test,OtherFixture'`. Omit for the full suite. |
 | `--out-junit-path-pattern`, `-o` | Both | Override the JUnit path relative to the working directory. Quote `%(platform)s` to substitute the lowercase mode or platform; when omitted, the runner appends it before the extension. |
@@ -48,6 +48,7 @@ matrix the user requested. A successful unit run does not replace player tests.
 | iOS Simulator | `dd-unity-integration-test --platform ios --target simulator` | macOS, Xcode, iOS Build Support, and an available Simulator runtime. The runner exports, builds, and runs an owned Simulator. |
 | Physical mobile device | `dd-unity-integration-test --platform android --target device` or `--platform ios --target device` | Use when the user requests a connected phone or the test needs hardware. Check debugging readiness and, for iOS, signing. |
 | WebGL | `dd-unity-integration-test --platform webgl` | WebGL Build Support and installed Chrome. The runner exports and launches its own headless Chrome through Playwright. |
+| Linux player | `dd-unity-integration-test --platform linux` | Linux x64 host, Linux build support, and pinned desktop assets; use Xvfb on a headless host. |
 | macOS player | `dd-unity-integration-test --platform macos` | macOS build support and the pinned desktop native assets. Runs a standalone player. |
 
 Stage or verify pinned native assets using `dd-unity-manage-sdk-dependencies`

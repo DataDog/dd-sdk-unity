@@ -136,6 +136,47 @@ integration-test-ios:
       # Integration tests invoke the Editor directly rather than Unity CLI.
       - 198
 
+integration-test-linux:
+  extends: .needs-unity-license
+  stage: integration-test
+  image: "$LINUX_DESKTOP_IMAGE"
+  tags:
+    - arch:amd64
+  # Desktop resource and error APIs are not implemented yet.
+  allow_failure: true
+  timeout: 1h
+  variables:
+    KUBERNETES_CPU_REQUEST: '8'
+    KUBERNETES_CPU_LIMIT: '8'
+    KUBERNETES_MEMORY_REQUEST: 16Gi
+    KUBERNETES_MEMORY_LIMIT: 32Gi
+    RUNNER_SCRIPT_TIMEOUT: 50m
+    UNITY_SUPPORT_PATH: /usr/share/unity3d/config
+    LIBGL_ALWAYS_SOFTWARE: '1'
+  parallel:
+    matrix:
+      - UNITY_VERSION_PARTIAL: '2022.3'
+        PROJECT_PATH: 'samples/Datadog Sample'
+  script:
+    - !reference [.shared, init-scripts]
+    - dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules linux-il2cpp
+    - dd-unity-manage-sdk-dependencies stage --platform linux
+    - xvfb-run -a -s "-screen 0 1280x720x24" dd-unity-integration-test --platform linux --unity-version "$UNITY_VERSION_PARTIAL" --project "$PROJECT_PATH"
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    reports:
+      junit: integration-test-linux.xml
+    paths:
+      - integration-test-linux.xml
+      - integration-test-linux*.log
+      - "$PROJECT_PATH/Library/DatadogIntegrationTests/mock-server.log"
+  retry:
+    max: 2
+    exit_codes:
+      # Integration tests invoke the Editor directly rather than Unity CLI.
+      - 198
+
 integration-test-macos:
   extends: .needs-unity-license
   stage: integration-test

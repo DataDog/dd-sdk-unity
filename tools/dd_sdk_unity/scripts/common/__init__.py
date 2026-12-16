@@ -9,7 +9,7 @@ import argparse
 from typing import Literal
 
 type MobilePlatform = Literal['ios', 'android']
-type TargetPlatform = MobilePlatform | Literal['webgl', 'macos']
+type TargetPlatform = MobilePlatform | Literal['webgl', 'macos', 'linux']
 type DeviceTarget = Literal['simulator', 'device']
 type TestMode = Literal['EditMode', 'PlayMode']
 

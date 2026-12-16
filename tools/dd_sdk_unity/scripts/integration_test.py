@@ -92,7 +92,7 @@ def integration_test(
     with _integration_test_env(project_path, platform, target):
         # Build and run our Unity project's integration tests in a player.
         log.info(f'Running {platform} integration tests for project {os.path.basename(project_path)} in Unity {unity_install.version}...')
-        build_target = {'ios': 'iOS', 'android': 'Android', 'webgl': 'WebGL', 'macos': 'StandaloneOSX'}[platform]
+        build_target = {'ios': 'iOS', 'android': 'Android', 'webgl': 'WebGL', 'macos': 'StandaloneOSX', 'linux': 'StandaloneLinux64'}[platform]
         args = [
             '-runTests',
             '-buildTarget', build_target,
@@ -183,7 +183,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description='Run integration tests on the provided version of Unity and on the specified platform.')
     parser.add_argument('--unity-version', '-u', default=__default_test_project_unity_version__, help='The target version of Unity to build with; may be a partial specifier (e.g. "6000", "2023.3")')
     parser.add_argument('--project', '-p', default=__default_test_project_root__, help="Path to the root directory of the Unity project to load; defaults to 'samples/Demo Data' in this repo")
-    parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos'], required=True, help='The platform to build a test player for')
+    parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos', 'linux'], required=True, help='The platform to build a test player for')
     parser.add_argument('--android-architecture', choices=['ARMv7', 'ARM64', 'X86_64'], help='Override the Android test player architecture (default: use project settings)')
     parser.add_argument('--target', choices=['simulator', 'device'], default='simulator', help="Mobile platforms only: whether to run on an emulated or physical device. If set to 'simulator' (default), this script will run the required emulator automatically; if set to 'device', you must have a phone connected and ready for debugging.")
     parser.add_argument('--out-junit-path-pattern', '-o', default='integration-test-%(platform)s.xml', help='Path where JUnit-formatted results will be written, relative to working directory')
