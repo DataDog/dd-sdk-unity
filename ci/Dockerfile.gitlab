@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 FROM registry.ddbuild.io/images/mirror/astral-sh/uv@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 FROM registry.ddbuild.io/images/base/gbi-ubuntu_2404:release AS base
