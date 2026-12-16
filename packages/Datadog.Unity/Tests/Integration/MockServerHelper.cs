@@ -127,7 +127,9 @@ namespace Datadog.Unity.Tests.Integration
             TimeSpan remaining;
             while ((remaining = duration - clock.Elapsed) > TimeSpan.Zero)
             {
-                snapshot = await ReadSnapshot(remaining);
+                // An absence check must allow a request started near the window's end to finish.
+                var requestTimeout = expectsResults ? remaining : AsyncTestHelpers.DefaultTimeout;
+                snapshot = await ReadSnapshot(requestTimeout);
                 var value = select(snapshot);
                 var ready = until(value);
                 if (!expectsResults && !ready)
