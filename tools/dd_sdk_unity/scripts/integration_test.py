@@ -31,6 +31,7 @@ from dd_sdk_unity.scripts.common.unity import (
 from dd_sdk_unity.scripts.common.xslt import transform_nunit_to_junit
 from dd_sdk_unity.scripts.integration_test_setup import IntegrationTestEnvironment
 from dd_sdk_unity.tests.webgl import run_webgl_tests
+from dd_sdk_unity.tests.windows import run_windows_tests
 
 __repo_root__ = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 
@@ -92,7 +93,7 @@ def integration_test(
     with _integration_test_env(project_path, platform, target):
         # Build and run our Unity project's integration tests in a player.
         log.info(f'Running {platform} integration tests for project {os.path.basename(project_path)} in Unity {unity_install.version}...')
-        build_target = {'ios': 'iOS', 'android': 'Android', 'webgl': 'WebGL', 'macos': 'StandaloneOSX'}[platform]
+        build_target = {'ios': 'iOS', 'android': 'Android', 'webgl': 'WebGL', 'macos': 'StandaloneOSX', 'windows': 'StandaloneWindows64'}[platform]
         args = [
             '-runTests',
             '-buildTarget', build_target,
@@ -103,7 +104,7 @@ def integration_test(
         ]
         if test_filters:
             args += ['-testFilter', ';'.join(test_filters)]
-        split = platform == 'webgl' or (platform == 'ios' and target == 'simulator')
+        split = platform in ('webgl', 'windows') or (platform == 'ios' and target == 'simulator')
         if split:
             export_path = Path(project_path).resolve() / 'Build/DatadogIntegrationTests/PlayerWithTests'
             if export_path.exists():
@@ -130,6 +131,10 @@ def integration_test(
                 log.info('Unity export finished; running the test player in Chrome.')
                 run_webgl_tests(export_path, nunit_abspath,
                                 Path(log_abspath).with_name(junit_filename_noext + '-browser.log'))
+            elif platform == 'windows':
+                log.info('Unity export finished; running the Windows test player.')
+                run_windows_tests(export_path, nunit_abspath,
+                                  Path(log_abspath).with_name(junit_filename_noext + '-player.log'))
             else:
                 log.info('Unity export finished; compiling and running the test player.')
                 run_simulator_tests(export_path, nunit_abspath,
@@ -183,7 +188,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description='Run integration tests on the provided version of Unity and on the specified platform.')
     parser.add_argument('--unity-version', '-u', default=__default_test_project_unity_version__, help='The target version of Unity to build with; may be a partial specifier (e.g. "6000", "2023.3")')
     parser.add_argument('--project', '-p', default=__default_test_project_root__, help="Path to the root directory of the Unity project to load; defaults to 'samples/Demo Data' in this repo")
-    parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos'], required=True, help='The platform to build a test player for')
+    parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos', 'windows'], required=True, help='The platform to build a test player for')
     parser.add_argument('--android-architecture', choices=['ARMv7', 'ARM64', 'X86_64'], help='Override the Android test player architecture (default: use project settings)')
     parser.add_argument('--target', choices=['simulator', 'device'], default='simulator', help="Mobile platforms only: whether to run on an emulated or physical device. If set to 'simulator' (default), this script will run the required emulator automatically; if set to 'device', you must have a phone connected and ready for debugging.")
     parser.add_argument('--out-junit-path-pattern', '-o', default='integration-test-%(platform)s.xml', help='Path where JUnit-formatted results will be written, relative to working directory')

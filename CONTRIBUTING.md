@@ -307,6 +307,9 @@ dd-unity-integration-test --platform webgl
 
 # Run integration tests in a standalone macOS player
 dd-unity-integration-test --platform macos
+
+# Run integration tests in a standalone Windows x64 player on Windows
+dd-unity-integration-test --platform windows
 ```
 
 As with the unit test script, these commands launch the Unity Editor in headless mode to invoke the tests, but the integration test script also performs some additional setup:
@@ -314,6 +317,11 @@ As with the unit test script, these commands launch the Unity Editor in headless
 - It launches a mock server that records incoming SDK requests so the tests can inspect and validate them.
 - It configures the project's Datadog Settings to use that server and enable the features under test.
 - It runs the tests on the target player, exercising the underlying SDKs.
+
+On Windows, install Windows Build Support for the selected Editor and stage the
+native SDK with `dd-unity-manage-sdk-dependencies stage --platform windows`.
+The Windows runner exports the player, then launches it separately and collects its
+results. Player output is written to `integration-test-windows-player.log`.
 
 Use `--project` and `--unity-version` to select another project and Editor.
 

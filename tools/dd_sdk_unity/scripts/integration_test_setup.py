@@ -84,7 +84,7 @@ def _verified_process(state: _ProcessIdentity) -> psutil.Process | None:
         return None
     try:
         process = psutil.Process(state['pid'])
-        if process.create_time() == state['create_time'] and os.getpgid(process.pid) == process.pid:
+        if process.create_time() == state['create_time'] and (sys.platform == 'win32' or os.getpgid(process.pid) == process.pid):
             return process
     except (psutil.NoSuchProcess, ProcessLookupError):
         pass
@@ -110,6 +110,17 @@ def _stop_group(state: _ProcessIdentity) -> None:
     try:
         owned = [process, *process.children(recursive=True)]
     except psutil.NoSuchProcess:
+        return
+    if sys.platform == 'win32':
+        # Windows has no process groups or SIGKILL; stop the verified process tree.
+        for member in reversed(owned):
+            try:
+                member.terminate()
+            except psutil.NoSuchProcess:
+                pass
+        _, alive = psutil.wait_procs(owned, timeout=STOP_TIMEOUT)
+        if alive:
+            raise RuntimeError(f'Mock-server processes did not stop; state retained: {alive}')
         return
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
@@ -191,7 +202,7 @@ class IntegrationTestEnvironment:
         return _server_endpoint(state['port'])
 
     def stop(self, process: psutil.Popen | None = None) -> None:
-        """Stop the recorded process group, including owned child processes."""
+        """Stop the recorded server and its owned child processes."""
         state = self._read_state()
         identity: _ProcessIdentity
         if process is not None:

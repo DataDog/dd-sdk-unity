@@ -7,6 +7,7 @@ import socket
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import psutil
 import pytest
@@ -376,5 +377,53 @@ def test_legacy_record_is_discarded_without_signaling(environment, port):
         environment.stop()
         assert process.poll() is None
         assert not environment.state_path.exists()
+    finally:
+        environment.stop(process)
+
+
+@pytest.mark.parametrize('with_child', [False, True])
+def test_windows_server_start_reuse_and_cleanup(environment, port, monkeypatch, with_child):
+    if with_child:
+        parent = ("import subprocess, sys\nchild = subprocess.Popen([sys.executable, '-c', "
+                  + repr(SERVER) + ", *sys.argv[1:]])\nchild.wait()\n")
+        (Path(setup.__mock_server_root__) / 'app.py').write_text(parent)
+    # Use the Windows lifecycle with real processes; Unix group APIs must never be called.
+    monkeypatch.setattr(setup, 'sys', SimpleNamespace(
+        platform='win32', executable=sys.executable, stderr=sys.stderr))
+    process = environment.start(port=port)
+    children = process.children(recursive=True)
+    try:
+        assert environment.start(port=port) is None
+        assert environment.status() == f'http://127.0.0.1:{port}'
+        assert bool(children) == with_child
+        setup.IntegrationTestEnvironment(environment.directory.parent.parent).stop()
+        process.wait(timeout=5)
+        assert setup.server_health(environment.endpoint) is None
+        assert not environment.state_path.exists()
+        assert all(not setup._is_live(child) for child in children)
+    finally:
+        environment.stop(process)
+
+
+@pytest.mark.parametrize('failure', ['permission', 'timeout'])
+def test_windows_cleanup_failure_retains_state(environment, port, monkeypatch, failure):
+    process = environment.start(port=port)
+    state = environment._read_state()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(setup, 'sys', SimpleNamespace(platform='win32'))
+            if failure == 'permission':
+                def denied(*args):
+                    raise psutil.AccessDenied(process.pid)
+                patch.setattr(setup.psutil.Process, 'terminate', denied)
+                error = psutil.AccessDenied
+            else:
+                patch.setattr(setup.psutil.Process, 'terminate', lambda *args: None)
+                patch.setattr(setup.psutil, 'wait_procs', lambda *args, **kwargs: ([], [process]))
+                error = RuntimeError
+            with pytest.raises(error):
+                environment.stop()
+            assert environment._read_state() == state
+            assert process.poll() is None
     finally:
         environment.stop(process)
