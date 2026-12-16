@@ -18,11 +18,13 @@ namespace Datadog.Unity.Tests.Integration.Flags
     public class FlagsIntegrationTests : IntegrationTestBase
     {
         private string _precomputePayload;
+        private string _targetingKey;
 
         [SetUp]
         public void SetUp()
         {
             _precomputePayload = Resources.Load<TextAsset>("PrecomputePayload").text;
+            _targetingKey = Guid.NewGuid().ToString();
         }
 
         [TearDown]
@@ -49,13 +51,13 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task PrecomputeRequest_BodyHasCorrectJsonApiShape()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var received = await MockServer.WaitForRequest("/precompute-assignments", "POST");
             var body = received.Result.JsonBody;
             Assert.AreEqual("precompute-assignments-request", (string)body["data"]["type"]);
             Assert.AreEqual("integration-test", (string)body["data"]["attributes"]["env"]["name"]);
-            Assert.AreEqual("user-123", (string)body["data"]["attributes"]["subject"]["targeting_key"]);
+            Assert.AreEqual(_targetingKey, (string)body["data"]["attributes"]["subject"]["targeting_key"]);
             Assert.IsNull(body["data"]["attributes"]["flag_selection"]);
         }
 
@@ -64,7 +66,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         public async Task PrecomputeRequest_BodyCarriesCanonicalFlagSelection()
         {
             await InitFlags(
-                "user-123",
+                _targetingKey,
                 flagSelection: new FlagSelection(new[] { " mobile ", "checkout", "mobile" }, new[] { "search.*" }));
 
             var received = await MockServer.WaitForRequest("/precompute-assignments", "POST");
@@ -78,7 +80,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task PrecomputeRequest_IncludesContextAttributes()
         {
-            await InitFlags("user-123", new Dictionary<string, object> { { "plan", "premium" } });
+            await InitFlags(_targetingKey, new Dictionary<string, object> { { "plan", "premium" } });
 
             var received = await MockServer.WaitForRequest("/precompute-assignments", "POST");
             var body = received.Result.JsonBody;
@@ -90,7 +92,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task SetEvaluationContext_Success_FlagsAvailableViaClient()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var client = DdFlags.Instance.GetClient();
             Assert.IsNotNull(client);
@@ -121,7 +123,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         public async Task SetEvaluationContext_ServerErrorAfterCache_StateIsStale()
         {
             // First fetch succeeds
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
             var client = DdFlags.Instance.GetClient();
             Assert.AreEqual(FlagsClientState.Ready, client.State);
 
@@ -142,14 +144,14 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task SetEvaluationContext_ServerErrorAfterEmptyConfiguration_StateIsStale()
         {
-            await InitFlags("user-123", precomputeBody: "{\"data\":{\"attributes\":{\"flags\":{}}}}");
+            await InitFlags(_targetingKey, precomputeBody: "{\"data\":{\"attributes\":{\"flags\":{}}}}");
             var client = DdFlags.Instance.GetClient();
             Assert.AreEqual(FlagsClientState.Ready, client.State);
 
             await MockServer.ConfigureResponse("/precompute-assignments", 500, "{\"error\":\"server error\"}");
 
             var done = false;
-            client.SetEvaluationContext(new FlagsEvaluationContext("user-123"), _ => done = true);
+            client.SetEvaluationContext(new FlagsEvaluationContext(_targetingKey), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
 
             Assert.AreEqual(FlagsClientState.Stale, client.State);
@@ -160,11 +162,11 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task BooleanFlagEvaluation_SendsExposureEvent()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             DdFlags.Instance.GetClient().GetBooleanValue("boolean-flag", false);
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.Exposures, until: values => values.Count >= 1);
+            var received = await WaitForExposures(1);
             var exposures = received.Result;
 
             Assert.AreEqual(1, exposures.Count);
@@ -172,9 +174,10 @@ namespace Datadog.Unity.Tests.Integration.Flags
             Assert.AreEqual("boolean-flag", exp.FlagKey);
             Assert.AreEqual("allocation-124", exp.AllocationKey);
             Assert.AreEqual("variation-124", exp.VariantKey);
-            Assert.AreEqual("user-123", exp.SubjectId);
+            Assert.AreEqual(_targetingKey, exp.SubjectId);
 
-            var headers = received.Snapshot.RequestsFor("/api/v2/exposures", "POST").First().Headers;
+            var headers = received.Snapshot.RequestsFor("/api/v2/exposures", "POST")
+                .Single(request => (string)request.JsonBody["subject"]["id"] == _targetingKey).Headers;
             Assert.AreEqual("fake-client-token", headers["dd-api-key"]);
             Assert.AreEqual("unity", headers["dd-evp-origin"]);
             Assert.IsTrue(headers["Content-Type"].Contains("text/plain"));
@@ -184,7 +187,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task SameFlag_EvaluatedMultipleTimes_SendsOnlyOneExposure()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var flagsClient = DdFlags.Instance.GetClient();
             for (var i = 0; i < 5; i++)
@@ -194,7 +197,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
 
             await AsyncTestHelpers.Delay(TimeSpan.FromSeconds(2));
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.Exposures, until: values => values.Count >= 1);
+            var received = await WaitForExposures(1);
             var exposures = received.Result;
 
             Assert.AreEqual(1, exposures.Count, "Expected exactly one exposure for the same flag");
@@ -204,25 +207,28 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task ContextChange_SendsFreshExposure()
         {
-            // Evaluate for user-A
-            await InitFlags("user-A");
+            var otherTargetingKey = Guid.NewGuid().ToString();
+            await InitFlags(_targetingKey);
             DdFlags.Instance.GetClient().GetBooleanValue("boolean-flag", false);
 
-            // Change context to user-B (requires re-fetch)
+            // Change context (requires re-fetch)
             await MockServer.ConfigureResponse("/precompute-assignments", 200, _precomputePayload);
             var done = false;
-            DdFlags.Instance.GetClient().SetEvaluationContext(new FlagsEvaluationContext("user-B"), _ => done = true);
+            DdFlags.Instance.GetClient().SetEvaluationContext(new FlagsEvaluationContext(otherTargetingKey), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
 
             DdFlags.Instance.GetClient().GetBooleanValue("boolean-flag", false);
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.Exposures, until: values => values.Count >= 2);
+            var received = await MockServer.WaitFor(
+                select: snapshot => snapshot.Exposures
+                    .Where(value => value.SubjectId == _targetingKey || value.SubjectId == otherTargetingKey).ToList(),
+                until: values => values.Count >= 2);
             var exposures = received.Result;
 
             Assert.AreEqual(2, exposures.Count, "Expected one exposure per context");
             var subjects = exposures.Select(e => e.SubjectId).ToList();
-            CollectionAssert.Contains(subjects, "user-A");
-            CollectionAssert.Contains(subjects, "user-B");
+            CollectionAssert.Contains(subjects, _targetingKey);
+            CollectionAssert.Contains(subjects, otherTargetingKey);
         }
 
         // ─── Group 4: Evaluation telemetry ───────────────────────────────────────────
@@ -230,7 +236,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task FlagEvaluation_AfterExplicitFlush_SendsEvaluationBatch()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var flagsClient = DdFlags.Instance.GetClient();
             flagsClient.GetStringValue("string-flag", "x");
@@ -238,7 +244,10 @@ namespace Datadog.Unity.Tests.Integration.Flags
             flagsClient.GetStringValue("string-flag", "x");
             flagsClient.Flush();
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.EvaluationBatches, until: values => values.Count >= 1);
+            var received = await MockServer.WaitFor(
+                select: snapshot => snapshot.EvaluationBatches
+                    .Where(batch => batch.FlagEvaluations.Any(record => record.TargetingKey == _targetingKey)).ToList(),
+                until: values => values.Count >= 1);
             var batches = received.Result;
 
             Assert.IsNotNull(batches);
@@ -255,7 +264,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
             Assert.AreEqual("string-flag", rec.FlagKey);
             Assert.AreEqual(3, rec.EvaluationCount);
             Assert.AreEqual("variation-123", rec.VariantKey);
-            Assert.AreEqual("user-123", rec.TargetingKey);
+            Assert.AreEqual(_targetingKey, rec.TargetingKey);
             Assert.IsNull(rec.RuntimeDefaultUsed);
         }
 
@@ -263,7 +272,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task MultipleFlags_ProduceSeparateEvaluationRecords()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var flagsClient = DdFlags.Instance.GetClient();
             flagsClient.GetBooleanValue("boolean-flag", false);
@@ -271,7 +280,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
             flagsClient.GetStringValue("string-flag", "x");
             flagsClient.Flush();
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.EvaluationRecords, until: values => values.Count >= 2);
+            var received = await WaitForEvaluations(2);
             var records = received.Result;
 
             Assert.AreEqual(2, records.Count);
@@ -287,12 +296,12 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task MissingFlag_EvaluationRecord_HasRuntimeDefaultUsedTrue()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             DdFlags.Instance.GetClient().GetStringValue("nonexistent-flag", "default");
             DdFlags.Instance.GetClient().Flush();
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.EvaluationRecords, until: values => values.Count >= 1);
+            var received = await WaitForEvaluations(1);
             var records = received.Result;
 
             Assert.AreEqual(1, records.Count);
@@ -308,14 +317,14 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task Shutdown_FlushesEvaluationsPendingOnTimer()
         {
-            await InitFlags("user-123", flushInterval: 60f);
+            await InitFlags(_targetingKey, flushInterval: 60f);
 
             DdFlags.Instance.GetClient().GetStringValue("string-flag", "x");
 
             // Shutdown should flush pending evaluations before destroying the aggregator
             DdFlags.Shutdown();
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.EvaluationRecords, until: values => values.Count >= 1);
+            var received = await WaitForEvaluations(1);
             var records = received.Result;
 
             Assert.AreEqual(1, records.Count);
@@ -329,14 +338,14 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [UnityPlatform(exclude = new[] { RuntimePlatform.WebGLPlayer })]
         public async Task TimerFlush_SendsEvaluationBatchAfterInterval()
         {
-            await InitFlags("user-123", flushInterval: 1.0f);
+            await InitFlags(_targetingKey, flushInterval: 1.0f);
 
             DdFlags.Instance.GetClient().GetStringValue("string-flag", "x");
 
             // Wait for the timer to fire (interval = 1s, wait a bit longer)
             await AsyncTestHelpers.Delay(TimeSpan.FromSeconds(2.0));
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.EvaluationRecords, until: values => values.Count >= 1);
+            var received = await WaitForEvaluations(1);
             var records = received.Result;
 
             Assert.AreEqual(1, records.Count);
@@ -348,13 +357,14 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task EvaluationBatch_HasCorrectEvpHeaders()
         {
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             DdFlags.Instance.GetClient().GetStringValue("string-flag", "x");
             DdFlags.Instance.GetClient().Flush();
 
-            var received = await MockServer.WaitForRequest("/api/v2/flagevaluation", "POST");
-            var headers = received.Result.Headers;
+            var received = await WaitForEvaluations(1);
+            var headers = received.Snapshot.RequestsFor("/api/v2/flagevaluation", "POST")
+                .Single(request => request.JsonBody["flagEvaluations"].Any(record => (string)record["targeting_key"] == _targetingKey)).Headers;
             Assert.AreEqual("fake-client-token", headers["dd-api-key"]);
             Assert.AreEqual("unity", headers["dd-evp-origin"]);
             Assert.AreEqual(DatadogSdk.SdkVersion, headers["dd-evp-origin-version"]);
@@ -381,7 +391,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task ContextAttributes_AppearedInExposureSubject()
         {
-            await InitFlags("user-123", new Dictionary<string, object>
+            await InitFlags(_targetingKey, new Dictionary<string, object>
             {
                 { "plan", "premium" },
                 { "age", 30 },
@@ -389,7 +399,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
 
             DdFlags.Instance.GetClient().GetBooleanValue("boolean-flag", false);
 
-            var received = await MockServer.WaitFor(select: snapshot => snapshot.Exposures, until: values => values.Count >= 1);
+            var received = await WaitForExposures(1);
             var exposures = received.Result;
 
             Assert.AreEqual(1, exposures.Count);
@@ -403,7 +413,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         [Category("integration")]
         public async Task NestedContextAttributes_FlattenedInPrecomputeRequest()
         {
-            await InitFlags("user-123", new Dictionary<string, object>
+            await InitFlags(_targetingKey, new Dictionary<string, object>
             {
                 {
                     "address", new Dictionary<string, object>
@@ -437,7 +447,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
             client.StateChanged += (_, change) => transitions.Add(change);
 
             var done = false;
-            client.SetEvaluationContext(new FlagsEvaluationContext("user-123"), _ => done = true);
+            client.SetEvaluationContext(new FlagsEvaluationContext(_targetingKey), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
 
             // Expect: initial replay (NotReady→NotReady), then NotReady→Reconciling, Reconciling→Ready
@@ -469,7 +479,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
             client.StateChanged += (_, change) => transitions.Add(change);
 
             var done = false;
-            client.SetEvaluationContext(new FlagsEvaluationContext("user-123"), _ => done = true);
+            client.SetEvaluationContext(new FlagsEvaluationContext(_targetingKey), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
 
             var toError = transitions.FirstOrDefault(t => t.New == FlagsClientState.Error);
@@ -482,7 +492,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
         public async Task StateChanged_LateSubscriberReceivesCurrentStateReplay()
         {
             // Fully initialise first, then subscribe
-            await InitFlags("user-123");
+            await InitFlags(_targetingKey);
 
             var client = DdFlags.Instance.GetClient();
             Assert.AreEqual(FlagsClientState.Ready, client.State);
@@ -629,11 +639,11 @@ namespace Datadog.Unity.Tests.Integration.Flags
         }
 
         // ─── Helpers ─────────────────────────────────────────────────────────────────
-        private static async Task FetchWithClient(string name)
+        private async Task FetchWithClient(string name)
         {
             var done = false;
             DdFlags.Instance.CreateClient(name)
-                .SetEvaluationContext(new FlagsEvaluationContext("user-123"), _ => done = true);
+                .SetEvaluationContext(new FlagsEvaluationContext(_targetingKey), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
         }
 
@@ -651,7 +661,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
                 flagSelection: flagSelection);
 
         private async Task InitFlags(
-            string targetingKey = "user-123",
+            string targetingKey = null,
             Dictionary<string, object> attributes = null,
             int precomputeStatus = 200,
             string precomputeBody = null,
@@ -663,6 +673,7 @@ namespace Datadog.Unity.Tests.Integration.Flags
                 precomputeStatus,
                 precomputeBody ?? _precomputePayload);
 
+            targetingKey ??= _targetingKey;
             DdFlags.Enable(MakeConfig(flushInterval, flagSelection: flagSelection));
             var client = DdFlags.Instance.CreateClient();
 
@@ -675,6 +686,15 @@ namespace Datadog.Unity.Tests.Integration.Flags
 
             await AsyncTestHelpers.WaitUntil(() => done);
         }
+
+        // Shutdown uploads can arrive after the next test resets the mock server.
+        private Task<MockServerResult<List<ExposureEventDecoder>>> WaitForExposures(int count) => MockServer.WaitFor(
+            select: snapshot => snapshot.Exposures.Where(value => value.SubjectId == _targetingKey).ToList(),
+            until: values => values.Count >= count);
+
+        private Task<MockServerResult<List<EvaluationRecord>>> WaitForEvaluations(int count) => MockServer.WaitFor(
+            select: snapshot => snapshot.EvaluationRecords.Where(value => value.TargetingKey == _targetingKey).ToList(),
+            until: values => values.Count >= count);
 
         private Task<MockServerResult<List<JToken>>> WaitForFlagSelections(int count) => MockServer.WaitFor(
             select: snapshot => snapshot.RequestsFor("/precompute-assignments", "POST")
