@@ -112,6 +112,12 @@ namespace Datadog.Unity.Desktop
 
         public void AddError(ErrorInfo error, RumErrorSource source, Dictionary<string, object> attributes = null)
         {
+            using var nativeAttributes = CreateEventAttributes(attributes);
+            lock (_lock)
+            {
+                DatadogNative.AddRumError(_rum, ToNativeErrorSource(source), error?.Message,
+                    error?.Type, error?.StackTrace, ref nativeAttributes.Value);
+            }
         }
 
         public void StartResource(string key, RumHttpMethod httpMethod, string url,
@@ -160,6 +166,19 @@ namespace Datadog.Unity.Desktop
                 RumUserActionType.Scroll => DatadogNative.RumActionType.Scroll,
                 RumUserActionType.Swipe => DatadogNative.RumActionType.Swipe,
                 _ => DatadogNative.RumActionType.Custom,
+            };
+        }
+
+        private static DatadogNative.RumErrorSource ToNativeErrorSource(RumErrorSource source)
+        {
+            return source switch
+            {
+                RumErrorSource.Source => DatadogNative.RumErrorSource.Source,
+                RumErrorSource.Network => DatadogNative.RumErrorSource.Network,
+                RumErrorSource.WebView => DatadogNative.RumErrorSource.WebView,
+                RumErrorSource.Console => DatadogNative.RumErrorSource.Console,
+                RumErrorSource.Custom => DatadogNative.RumErrorSource.Custom,
+                _ => DatadogNative.RumErrorSource.Custom,
             };
         }
 
