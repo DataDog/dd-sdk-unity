@@ -345,6 +345,9 @@ dd-unity-manage-sdk-dependencies stage --platform linux
 xvfb-run -a -s "-screen 0 1280x720x24" dd-unity-integration-test --platform linux
 ```
 
+The integration runner adds the mock server host to `NO_PROXY` and `no_proxy`
+for the test run, preserving existing exclusions and restoring them afterward.
+
 The staged C++ SDK supports Linux x64. Linux ARM players leave the SDK disabled.
 Feature flag tests run on desktop. SDK telemetry tests are excluded on desktop;
 RUM resource and error APIs are not implemented on desktop, and their integration

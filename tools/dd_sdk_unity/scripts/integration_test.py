@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import FrameType
+from urllib.parse import urlsplit
 
 from junitparser.junitparser import JUnitXml, TestCase
 
@@ -44,15 +45,27 @@ def _integration_test_env(project_path: str, platform: TargetPlatform, target: D
     environment = IntegrationTestEnvironment(project_path)
     process = None
     prepared = False
+    original_no_proxy = {key: os.environ.get(key) for key in ('NO_PROXY', 'no_proxy')}
     try:
         process = environment.start()
         prepared = True
+        # The Editor and player must reach the local intake without a CI proxy.
+        mock_host = urlsplit(environment.endpoint or '').hostname
+        if mock_host:
+            bypass = '*' if '*' in original_no_proxy.values() else ','.join(
+                value for value in (*original_no_proxy.values(), mock_host) if value)
+            os.environ.update(NO_PROXY=bypass, no_proxy=bypass)
         if platform == 'android' and target == 'simulator':
             with run_default_simulator(platform):
                 yield
         else:
             yield
     finally:
+        for key, value in original_no_proxy.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
         if prepared:
             environment.stop(process)
 
