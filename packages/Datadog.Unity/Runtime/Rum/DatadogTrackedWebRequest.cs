@@ -260,7 +260,12 @@ namespace Datadog.Unity.Rum
             // as such
             var rumKey = Guid.NewGuid().ToString();
 
+#if UNITY_STANDALONE
+            // TODO(RUM-18133): Capture headers through the C++ resource header APIs once available.
+            ResourceHeaderFilter headerFilter = null;
+#else
             var headerFilter = trackingHelper?.HeaderFilter;
+#endif
             var internalLogger = DatadogSdk.Instance.InternalLogger;
             Dictionary<string, object> requestHeaders = null;
 

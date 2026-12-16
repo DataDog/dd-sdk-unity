@@ -33,24 +33,26 @@ namespace Datadog.Unity.Tests.Integration.Rum
             var unknownMethod = (RumHttpMethod)int.MaxValue;
             var methods = Enum.GetValues(typeof(RumHttpMethod)).Cast<RumHttpMethod>()
                 .Append(unknownMethod).ToArray();
+            var kinds = Enum.GetValues(typeof(RumResourceType)).Cast<RumResourceType>().ToArray();
+            var count = Math.Max(methods.Length, kinds.Length);
             var viewKey = StartView(out var viewStartedAt);
             var rum = DatadogSdk.Instance.Rum;
             var url = $"https://resource.invalid/{viewKey}";
             const string traceId = "1234567890abcdef1234567890abcdef";
-            var keys = Enumerable.Range(0, methods.Length).Select(i => $"{viewKey}-{i}").ToArray();
-            var startedAt = new long[methods.Length];
-            var clocks = new Stopwatch[methods.Length];
-            var durationLowerBounds = new double[methods.Length];
-            var durationUpperBounds = new double[methods.Length];
+            var keys = Enumerable.Range(0, count).Select(i => $"{viewKey}-{i}").ToArray();
+            var startedAt = new long[count];
+            var clocks = new Stopwatch[count];
+            var durationLowerBounds = new double[count];
+            var durationUpperBounds = new double[count];
 
             try
             {
                 // Distinct keys sharing a URL must keep their metadata when completed out of order.
-                for (var i = 0; i < methods.Length; i++)
+                for (var i = 0; i < count; i++)
                 {
                     startedAt[i] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                     clocks[i] = Stopwatch.StartNew();
-                    rum.StartResource(keys[i], methods[i], url, new()
+                    rum.StartResource(keys[i], methods[i % methods.Length], url, new()
                     {
                         { "resource_index", i },
                         { "request_id", "request-123" },
@@ -63,10 +65,10 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
                 // Nanosecond durations must also survive beyond the Int32 limit of about 2.15 seconds.
                 await AsyncTestHelpers.Delay(TimeSpan.FromSeconds(2.2));
-                foreach (var i in Enumerable.Range(0, methods.Length).Reverse())
+                foreach (var i in Enumerable.Range(0, count).Reverse())
                 {
                     durationLowerBounds[i] = clocks[i].Elapsed.TotalMilliseconds - 100;
-                    rum.StopResource(keys[i], RumResourceType.Image, 200 + i, 121999 + i, new()
+                    rum.StopResource(keys[i], kinds[i % kinds.Length], 200 + i, 121999 + i, new()
                     {
                         { "completion_reason", "response_received" },
                         { "resource_state", "completed" },
@@ -76,19 +78,20 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
                 RumScenario.CloseView(viewKey);
                 var received = await MockServer.WaitForClosedView(viewKey,
-                    value => value.ResourceEvents.Count >= methods.Length);
+                    value => value.ResourceEvents.Count >= count);
                 var visit = received.Result;
-                Assert.AreEqual(methods.Length, visit.ResourceEvents.Count);
+                Assert.AreEqual(count, visit.ResourceEvents.Count);
                 Assert.IsEmpty(visit.ErrorEvents);
                 var clockOffset = GetClockOffset(visit, viewStartedAt);
 
-                for (var i = 0; i < methods.Length; i++)
+                for (var i = 0; i < count; i++)
                 {
                     var resource = visit.ResourceEvents.Single(value => value.Attributes?["resource_index"]?.Value<int>() == i);
-                    var expectedMethod = methods[i] == unknownMethod ? "GET" : methods[i].ToString().ToUpperInvariant();
+                    var method = methods[i % methods.Length];
+                    var expectedMethod = method == unknownMethod ? "GET" : method.ToString().ToUpperInvariant();
                     Assert.AreEqual(url, resource.Url);
-                    Assert.AreEqual(expectedMethod, resource.Method, $"HTTP method {methods[i]}");
-                    Assert.AreEqual("image", resource.ResourceType);
+                    Assert.AreEqual(expectedMethod, resource.Method, $"HTTP method {method}");
+                    Assert.AreEqual(kinds[i % kinds.Length].ToString().ToLowerInvariant(), resource.ResourceType);
                     Assert.AreEqual(200 + i, resource.StatusCode);
                     Assert.AreEqual(121999 + i, resource.Size);
                     Assert.That(resource.Date, Is.EqualTo(startedAt[i] + clockOffset).Within(100));
@@ -99,15 +102,8 @@ namespace Datadog.Unity.Tests.Integration.Rum
                         "Resource duration is in nanoseconds");
                     AssertAttributes(resource, "completed", "response_received");
 
-                    // TODO: Follow up with Browser SDK and remove this gate when manual trace attributes are promoted.
-#if !UNITY_WEBGL
-                    Assert.AreEqual(traceId, resource.TraceId);
-                    Assert.AreEqual((456 + i).ToString(), resource.SpanId);
-                    Assert.AreEqual(0.5, resource.rumEvent["_dd"]?["rule_psr"]?.Value<double>());
-                    Assert.IsNull(resource.Attributes["_dd.trace_id"], "Trace metadata belongs in _dd, not context");
-                    Assert.IsNull(resource.Attributes["_dd.span_id"]);
-                    Assert.IsNull(resource.Attributes["_dd.rule_psr"]);
-#endif
+                    AssertTraceAttributes(resource, traceId, (456 + i).ToString(), 0.5);
+                    Assert.IsNull(resource.GetAttribute<JToken>("_dd.timestamp"));
                 }
             }
             finally
@@ -118,28 +114,74 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
         [Test]
         [Category("integration")]
-        public async Task StopResourceWithOmittedStatusAndSize()
+        public async Task StopResourcePreservesStatusAndSize()
         {
+            var options = new (int? Status, long? Size)[]
+            {
+                (null, null),
+                (404, 0L),
+                (500, 5000000000L),
+            };
             var viewKey = StartView(out _);
             var rum = DatadogSdk.Instance.Rum;
-            var key = $"{viewKey}-optional-status";
-            var url = $"https://resource.invalid/{key}";
-            rum.StartResource(key, RumHttpMethod.Get, url);
-            rum.StopResource(key, RumResourceType.Image);
+            try
+            {
+                for (var i = 0; i < options.Length; i++)
+                {
+                    var key = $"{viewKey}-options-{i}";
+                    rum.StartResource(key, RumHttpMethod.Get, $"https://resource.invalid/{key}");
+                    if (!options[i].Status.HasValue && !options[i].Size.HasValue)
+                    {
+                        rum.StopResource(key, RumResourceType.Image);
+                    }
+                    else
+                    {
+                        rum.StopResource(key, RumResourceType.Image, options[i].Status, options[i].Size);
+                    }
+                }
 
-            RumScenario.CloseView(viewKey);
-            var received = await MockServer.WaitForClosedView(viewKey, value => value.ResourceEvents.Count >= 1);
-            var resource = received.Result.ResourceEvents.Single(value => value.Url == url).rumEvent["resource"];
+                RumScenario.CloseView(viewKey);
+                var received = await MockServer.WaitForClosedView(viewKey,
+                    value => value.ResourceEvents.Count >= options.Length);
+                Assert.AreEqual(options.Length, received.Result.ResourceEvents.Count);
+                Assert.IsEmpty(received.Result.ErrorEvents, "HTTP error statuses still complete a resource successfully");
 
+                for (var i = 0; i < options.Length; i++)
+                {
+                    var url = $"https://resource.invalid/{viewKey}-options-{i}";
+                    var resource = received.Result.ResourceEvents.Single(value => value.Url == url).rumEvent["resource"];
+                    if (options[i].Status.HasValue)
+                    {
+                        Assert.AreEqual(options[i].Status.Value, resource["status_code"]?.Value<int>());
+                    }
+                    else
+                    {
 #if UNITY_IOS
-            // The iOS SDK turns the bridge's nil status and size into zero when it builds the event.
-            Assert.That(resource["status_code"]?.Value<long>(), Is.EqualTo(0L));
-            Assert.That(resource["size"]?.Value<long>(), Is.EqualTo(0L));
+                        // The iOS SDK represents omitted status and size as zero.
+                        Assert.That(resource["status_code"]?.Value<long>(), Is.EqualTo(0L));
 #else
-            // The Android, Browser, and C++ SDKs omit these fields when no values are supplied.
-            Assert.That(resource["status_code"], Is.Null);
-            Assert.That(resource["size"], Is.Null);
+                        Assert.That(resource["status_code"], Is.Null);
 #endif
+                    }
+
+                    if (options[i].Size.HasValue)
+                    {
+                        Assert.AreEqual(options[i].Size.Value, resource["size"]?.Value<long>());
+                    }
+                    else
+                    {
+#if UNITY_IOS
+                        Assert.That(resource["size"]?.Value<long>(), Is.EqualTo(0L));
+#else
+                        Assert.That(resource["size"], Is.Null);
+#endif
+                    }
+                }
+            }
+            finally
+            {
+                RumScenario.CloseView(viewKey);
+            }
         }
 
         [Test]
@@ -186,10 +228,14 @@ namespace Datadog.Unity.Tests.Integration.Rum
             var rum = DatadogSdk.Instance.Rum;
             var key = $"{viewKey}-failed";
             var url = $"https://resource.invalid/{viewKey}";
+            const string traceId = "abcdef1234567890abcdef1234567890";
             rum.StartResource(key, RumHttpMethod.Post, url, new()
             {
                 { "request_id", "request-123" },
                 { "resource_state", "loading" },
+                { "_dd.trace_id", traceId },
+                { "_dd.span_id", "789" },
+                { "_dd.rule_psr", 0.5f },
             });
 
             // Keep request start outside the failure timestamp tolerance.
@@ -228,6 +274,12 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual("network", error.Source);
             Assert.AreEqual(errorInfo.Type, error.ErrorType);
             Assert.AreEqual(errorInfo.Message, error.Message);
+#if UNITY_STANDALONE && !UNITY_EDITOR
+            // Verify exception categorization independently of the network source.
+            Assert.AreEqual("Exception", error.GetAttribute<string>("error.category"));
+#endif
+            AssertTraceAttributes(error, traceId, "789", 0.5);
+            Assert.IsNull(error.GetAttribute<JToken>("_dd.timestamp"));
 
             var clockOffset = GetClockOffset(visit, viewStartedAt);
             Assert.That(error.Date, Is.EqualTo(stoppedAt + clockOffset).Within(100));
@@ -264,6 +316,13 @@ namespace Datadog.Unity.Tests.Integration.Rum
             // Native SDKs cache a clock offset for the view. Estimate it from the SDK's
             // view date and our local StartView timestamp, then reuse it for events in that view.
             return visit.ViewEvents.First().Date - viewStartedAt;
+        }
+
+        private static void AssertTraceAttributes(RumEventDecoder value, string traceId, string spanId, double rulePsr)
+        {
+            Assert.AreEqual(traceId, value.GetAttribute<string>("_dd.trace_id"));
+            Assert.AreEqual(spanId, value.GetAttribute<string>("_dd.span_id"));
+            Assert.AreEqual(rulePsr, value.GetAttribute<double?>("_dd.rule_psr"));
         }
 
         private static void AssertAttributes(RumEventDecoder value, string expectedState, string expectedReason)

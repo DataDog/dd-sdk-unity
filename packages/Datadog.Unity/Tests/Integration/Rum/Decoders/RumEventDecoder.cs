@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -61,6 +60,12 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 
         public JObject FeatureFlags => rumEvent["feature_flags"] as JObject;
 
+        public T GetAttribute<T>(string key)
+        {
+            var value = JsonGetToken(rumEvent, key) ?? JsonGetToken(Attributes, key);
+            return value == null ? default : value.Value<T>();
+        }
+
         public string UserName => jsonGetProp<string>(rumEvent, "usr.name");
 
         public string UserId => jsonGetProp<string>(rumEvent, "usr.id");
@@ -93,27 +98,42 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
             return null;
         }
 
-        // Use dot notation to access a nested property in the rumData
+        // Read a nested property or a literal dotted key.
         public static T jsonGetProp<T>(JObject eventJson, string key)
         {
-            var keyParts = key.Split('.');
-            var lastValue = eventJson[keyParts.First()] as JToken;
-            if (lastValue == null)
+            var value = JsonGetToken(eventJson, key);
+            return value == null ? default : value.Value<T>();
+        }
+
+        private static JToken JsonGetToken(JObject eventJson, string key)
+        {
+            if (eventJson == null)
             {
-                return default;
+                return null;
             }
 
-            for (int i = 1; i < keyParts.Length; ++i)
+            var value = eventJson[key];
+            if (value != null)
             {
-                var keyPart = keyParts[i];
-                lastValue = lastValue[keyPart] as JToken;
-                if (lastValue == null)
+                return value;
+            }
+
+            JToken current = eventJson;
+            foreach (var part in key.Split('.'))
+            {
+                if (current is not JObject currentObject)
                 {
-                    return default;
+                    return null;
+                }
+
+                current = currentObject[part];
+                if (current == null)
+                {
+                    return null;
                 }
             }
 
-            return lastValue.Value<T>();
+            return current;
         }
     }
 }
