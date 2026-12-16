@@ -133,7 +133,7 @@ integration-test-linux:
   image: "$LINUX_DESKTOP_IMAGE"
   tags:
     - arch:amd64
-  # Desktop error reporting is not implemented yet.
+  # External HTTPS test requests are blocked by the CI proxy.
   allow_failure: true
   variables:
     LIBGL_ALWAYS_SOFTWARE: '1'
