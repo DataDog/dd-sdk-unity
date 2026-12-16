@@ -61,6 +61,7 @@ def _integration_test_env(project_path: str, platform: TargetPlatform, target: D
 def integration_test(
     unity_version_prefix: str, project_path: str, platform: TargetPlatform,
     target: DeviceTarget, out_junit_path_pattern: str, test_filters: list[str] | None = None,
+    scripting_backend: str | None = None,
     *, android_architecture: str | None = None,
 ) -> int:
     log = init_logger()
@@ -119,6 +120,8 @@ def integration_test(
             elif platform == 'android' and android_architecture:
                 log.info(f'Android test player architecture: {android_architecture}')
                 settings['architecture'] = android_architecture
+            if scripting_backend is not None:
+                settings['scriptingBackend'] = scripting_backend
             if settings:
                 settings_path = Path(settings_directory) / 'TestSettings.json'
                 settings_path.write_text(json.dumps(settings))
@@ -194,6 +197,8 @@ def main() -> int:
     parser.add_argument('--unity-version', '-u', default=__default_test_project_unity_version__, help='The target version of Unity to build with; may be a partial specifier (e.g. "6000", "2023.3")')
     parser.add_argument('--project', '-p', default=__default_test_project_root__, help="Path to the root directory of the Unity project to load; defaults to 'samples/Demo Data' in this repo")
     parser.add_argument('--platform', choices=['ios', 'android', 'webgl', 'macos', 'windows'], required=True, help='The platform to build a test player for')
+    parser.add_argument('--scripting-backend', choices=['Mono2x', 'IL2CPP', 'CoreCLR'],
+                        help='Override the project scripting backend. Passed to Unity without platform or Editor version checks; omitted by default to use the project setting.')
     parser.add_argument('--android-architecture', choices=['ARMv7', 'ARM64', 'X86_64'], help='Override the Android test player architecture (default: use project settings)')
     parser.add_argument('--target', choices=['simulator', 'device'], default='simulator', help="Mobile platforms only: whether to run on an emulated or physical device. If set to 'simulator' (default), this script will run the required emulator automatically; if set to 'device', you must have a phone connected and ready for debugging.")
     parser.add_argument('--out-junit-path-pattern', '-o', default='integration-test-%(platform)s.xml', help='Path where JUnit-formatted results will be written, relative to working directory')
@@ -210,5 +215,6 @@ def main() -> int:
     return integration_test(
         args.unity_version, args.project, args.platform, args.target,
         args.out_junit_path_pattern, args.test_filters,
+        scripting_backend=args.scripting_backend,
         android_architecture=args.android_architecture,
     )
