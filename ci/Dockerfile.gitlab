@@ -77,7 +77,7 @@ RUN --mount=type=bind,source=.,target=/tmp/dd-unity-source \
     /tmp/unity-setup/bin/dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules "$UNITY_MODULE"; \
     rm -rf /tmp/unity-setup /tmp/unity-source
 
-FROM unity AS desktop
+FROM unity AS linux-desktop
 
 USER root
 RUN clean-apt install libcurl4t64 libgl1-mesa-dri xauth xvfb
