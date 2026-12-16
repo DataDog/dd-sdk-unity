@@ -21,7 +21,7 @@ ci-image:
     - ddsign sign "$LINUX_IMAGE" --docker-metadata-file "$METADATA_FILE"
     - UNITY_CONFIG_FILE=$(mktemp)
     - ci-identities-ci-job-client secrets read server-config config > "$UNITY_CONFIG_FILE"
-    - docker buildx build --platform linux/amd64 --target android --build-arg UNITY_MODULE=android --secret id=unity-config,src="$UNITY_CONFIG_FILE" --build-arg UNITY_VERSION_PARTIAL="$UNITY_VERSION_PARTIAL" --tag "$ANDROID_IMAGE" --label target=build -f ci/Dockerfile.gitlab --push --metadata-file "$METADATA_FILE" .
+    - docker buildx build --platform linux/amd64 --target android --secret id=unity-config,src="$UNITY_CONFIG_FILE" --build-arg UNITY_VERSION_PARTIAL="$UNITY_VERSION_PARTIAL" --tag "$ANDROID_IMAGE" --label target=build -f ci/Dockerfile.gitlab --push --metadata-file "$METADATA_FILE" .
     - ddsign sign "$ANDROID_IMAGE" --docker-metadata-file "$METADATA_FILE"
     - docker buildx build --platform linux/amd64 --target linux-desktop --secret id=unity-config,src="$UNITY_CONFIG_FILE" --build-arg UNITY_VERSION_PARTIAL="$UNITY_VERSION_PARTIAL" --tag "$LINUX_DESKTOP_IMAGE" --label target=build -f ci/Dockerfile.gitlab --push --metadata-file "$METADATA_FILE" .
     - ddsign sign "$LINUX_DESKTOP_IMAGE" --docker-metadata-file "$METADATA_FILE"

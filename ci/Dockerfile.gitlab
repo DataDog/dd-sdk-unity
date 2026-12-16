@@ -66,7 +66,13 @@ RUN mkdir -p /usr/share/unity3d/config \
 USER dog
 
 ARG UNITY_VERSION_PARTIAL=2022.3
-ARG UNITY_MODULE=linux-il2cpp
+
+FROM unity AS linux-desktop
+
+USER root
+RUN clean-apt install libcurl4t64 libgl1-mesa-dri xauth xvfb
+USER dog
+
 # BuildKit requires a numeric UID for secrets; GBI's dog user is 501.
 RUN --mount=type=bind,source=.,target=/tmp/dd-unity-source \
     --mount=type=secret,id=unity-config,target=/usr/share/unity3d/config/services-config.json,uid=501,required=true \
@@ -74,14 +80,8 @@ RUN --mount=type=bind,source=.,target=/tmp/dd-unity-source \
     python3 -m venv /tmp/unity-setup; \
     cp -R /tmp/dd-unity-source /tmp/unity-source; \
     /tmp/unity-setup/bin/python -m pip install --no-cache-dir --editable /tmp/unity-source; \
-    /tmp/unity-setup/bin/dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules "$UNITY_MODULE"; \
+    /tmp/unity-setup/bin/dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules linux-il2cpp; \
     rm -rf /tmp/unity-setup /tmp/unity-source
-
-FROM unity AS linux-desktop
-
-USER root
-RUN clean-apt install libcurl4t64 libgl1-mesa-dri xauth xvfb
-USER dog
 
 RUN set -eu; \
     test -w /usr/share/unity3d/config; \
@@ -112,6 +112,16 @@ RUN (getent group 995 || groupadd -g 995 kvm-host) \
     && usermod -aG "$(getent group 995 | cut -d: -f1)" dog
 
 USER dog
+
+# BuildKit requires a numeric UID for secrets; GBI's dog user is 501.
+RUN --mount=type=bind,source=.,target=/tmp/dd-unity-source \
+    --mount=type=secret,id=unity-config,target=/usr/share/unity3d/config/services-config.json,uid=501,required=true \
+    set -eu; \
+    python3 -m venv /tmp/unity-setup; \
+    cp -R /tmp/dd-unity-source /tmp/unity-source; \
+    /tmp/unity-setup/bin/python -m pip install --no-cache-dir --editable /tmp/unity-source; \
+    /tmp/unity-setup/bin/dd-unity-install-unity "$UNITY_VERSION_PARTIAL" --modules android; \
+    rm -rf /tmp/unity-setup /tmp/unity-source
 
 # Check the Android runtime as the same user that runs CI.
 RUN set -eu; \
