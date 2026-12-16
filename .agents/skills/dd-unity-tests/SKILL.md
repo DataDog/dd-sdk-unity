@@ -23,6 +23,7 @@ install path, patch version, simulator ID, IP address, or test count.
 | `--platform` | Unit | `EditMode` or `PlayMode`; repeat to select both. Omit to run both. |
 | `--platform` | Integration | Required: `android`, `ios`, `webgl`, or `macos`. |
 | `--target` | Integration | Mobile target: `simulator` (default) or `device` for a connected phone. |
+| `--scripting-backend` | Integration | `Mono2x`, `IL2CPP`, or `CoreCLR`. Passed to Unity without platform or Editor version checks. Omit to use the project setting. |
 | `-filter` | Both | Quoted, comma-separated test names or patterns, e.g. `'Fixture.Test,OtherFixture'`. Omit for the full suite. |
 | `--out-junit-path-pattern`, `-o` | Both | Override the JUnit path relative to the working directory. Quote `%(platform)s` to substitute the lowercase mode or platform; when omitted, the runner appends it before the extension. |
 
