@@ -1,10 +1,59 @@
 # Change Log
 
-## Unreleased
+## 2.0.0
 
-* Upgraded iOS SDK dependency to 3.11.1 and Android SDK dependency to 3.10.0.
-* **Breaking:** `SetUserInfo` now requires a non-null `id`. Calls with a null `id` are rejected with a warning log.
-* Fixed Android builds on Unity 2022 and older: `androidx.core 1.15.0+` ships Java 21 bytecode that D8 in AGP 7.x cannot process; the Gradle post-processor now pins `androidx.core` to 1.13.1 in the root build.gradle for affected Unity versions.
+### Breaking Changes
+
+- `SetUserInfo` now requires a non-null `id`. Null IDs are rejected with a warning, and empty IDs leave the current user unchanged. Use `ClearUserInfo()` to clear identity and custom attributes.
+- Empty user names and emails are omitted. Extra-info keys `id`, `name`, `email`, and `anonymous_id` are ignored.
+- The minimum iOS deployment target is now 15.0.
+- WebGL no longer records browser clicks as automatic RUM actions or forwards `console.error` to Logs by default; explicitly reported RUM actions and Unity log forwarding remain supported.
+- Failed manual WebGL resources now emit both a resource event and a network error; the `StopResource(key, Exception, attributes)` overload, `ResourceTracker` helper, and `DatadogWebGLRum(IDateProvider)` constructor are removed, so use `StopResourceWithError()` instead.
+- Request trace sampling is now deterministic per RUM session, using `SessionSampleRate * TraceSampleRate / 100`; requests without a usable session use `TraceSampleRate` alone, and new configurations default to `TraceSampleRate = 100` and `TraceContextInjection = TraceContextInjection.Sampled`.
+- On Android, null attributes are emitted as null, string-keyed dictionaries as objects, and other collections as arrays instead of strings; dictionary keys must be strings.
+- Implementation-only APIs, including `DatadogSdk.Shutdown()`, `DdFlags.Shutdown()`, and `DatadogConfigurationOptionsExtensions`, are no longer public; use supported SDK facades and obtain flag clients with `DdFlags.Instance.CreateClient()` (omit the name for the default client).
+- The public `TraceContext` constructor no longer accepts `parentSpanId`; use `GenerateTraceContext()` to create trace contexts.
+- A null or empty `Env` now resolves to `prod` on every platform.
+
+### Features
+
+- Desktop SDKs now support native-backed Logs and RUM, including log attributes, tags, sampling, thresholds, user context, sessions, views, global attributes, feature flags, actions, resources, tracing, and errors. Crash Tracking is not yet available.
+- Unity projects no longer need EDM4U to integrate the native SDKs.
+- You can configure and initialize the SDK programmatically with `DatadogSdk.Initialize()` after asynchronous setup; configuration scripts and an optional callback apply to a runtime copy, and scene tracking starts for an already-loaded scene when enabled.
+- RUM resources tracked through `UnityWebRequest` can now capture request and response headers with `TrackResourceHeaders`, `CustomResourceHeaders`, and `IncludeDefaultHeaders`; sensitive headers are excluded, capture is limited by per-direction count and size budgets, and WebGL capture follows browser and CORS restrictions.
+- `FlagsConfiguration` now accepts a `FlagSelection` to request flags matching selected tags or key patterns, reducing the flags loaded; invalid or unsupported selections fall back to loading all flags.
+- Flag details now expose `AllocationKey` and `Metadata`, including a non-empty allocation key when provided; OpenFeature flag metadata also includes these values.
+- WebGL now supports the `StartAction` and `StopAction` lifecycle, including action attributes.
+- Added `RumUserActionType.Click` is now available to record clicks.
+- You can configure RUM performance timeseries to collect dense memory and CPU sampling events.
+- `RumHttpMethod` now supports CONNECT, OPTIONS, and TRACE for resource tracking; unknown methods default to GET.
+- The Unity package now includes the C++ SDK shared libraries for Windows and Linux x64, plus universal macOS libraries.
+
+### Fixes
+
+- SDK JSON serialization and deserialization are no longer affected by application-wide `JsonConvert.DefaultSettings`, preserving SDK field names, enum formats, required defaults, and compact NDJSON output.
+- WebGL startup and SDK calls now recover when Browser RUM or Logs is unavailable, so an ad blocker affecting one module no longer prevents the other from running or interrupts gameplay.
+- JavaScript bridge exceptions are now contained and reported as warnings, allowing subsequent RUM and logging calls to continue.
+- WebGL tracing headers and baggage are now injected only for URLs matching the configured first-party host, port, and subdomains, not URLs that merely contain the hostname in their path.
+- Manual WebGL resource events now use the request start time, preserve stop attributes passed through the string error overload, and correctly attribute RUM events around view transitions using browser clocks.
+- Logger creation and use are now safely synchronized on iOS, and disposing or collecting a logger releases its registry entry on iOS and WebGL, preventing concurrency issues and stale logger retention.
+- Android RUM errors now retain their specified error type when attributes are provided, map custom error sources correctly, and keep generated type metadata out of caller-supplied attributes.
+- On iOS, unsigned integer attributes retain their correct values instead of being converted to negative numbers, including when nested in dictionaries or arrays.
+- iOS resource errors now retain provided stack traces and no longer report a missing status as `4294967295`.
+- B3 propagation no longer emits the obsolete parent-span field and retains trace and span IDs for unsampled requests when injection is set to `TraceContextInjection.All`; generated trace and span IDs also retry zero values.
+- Trace sampling on Android continues to use the RUM session ID when the flat `session_id` entry is unavailable.
+- Flags evaluations and telemetry now retain their serialized data in IL2CPP player builds, preventing code stripping from removing assignments or event fields.
+- Android resource-error events now use the timestamp from when the error occured.
+- Browser RUM and Logs now report the Unity SDK version and use the configured telemetry sample rate.
+- WebGL Logs now preserve Notice and Critical severities.
+- WebGL Logs now deliver fingerprinted errors correctly.
+- Default flag assignment requests now use the canonical `compute.ff-cdn` hostname for commercial sites; custom endpoints and the US1-FED endpoint remain unchanged.
+- Fixed Android builds on Unity 2022 and older: `androidx.core 1.15.0+` ships Java 21 bytecode that D8 in AGP 7.x cannot process; the Gradle post-processor now pins `androidx.core` to 1.13.1 in the root build.gradle for affected Unity versions.
+
+### Native SDK updates
+
+- iOS SDK: 2.30.1 → [3.23.0](https://github.com/DataDog/dd-sdk-ios/releases/tag/3.23.0).
+- Android SDK: 2.26.3 → [3.17.0](https://github.com/DataDog/dd-sdk-android/releases/tag/3.17.0).
 
 ## 1.7.1
 
