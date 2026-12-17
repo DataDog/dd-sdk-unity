@@ -64,8 +64,6 @@ integration-test-android:
   variables:
     KUBERNETES_CPU_REQUEST: '8'
     KUBERNETES_CPU_LIMIT: '8'
-    KUBERNETES_MEMORY_REQUEST: 16Gi
-    KUBERNETES_MEMORY_LIMIT: 32Gi
     RUNNER_SCRIPT_TIMEOUT: 50m
     UNITY_SUPPORT_PATH: /usr/share/unity3d/config
   parallel:
