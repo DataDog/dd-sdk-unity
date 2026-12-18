@@ -319,8 +319,18 @@ Use `--project` and `--unity-version` to select another project and Editor.
 
 Results are written to `integration-test-<platform>.xml` in JUnit format, with logs alongside them. Mock-server logs are under the project's `Library/DatadogIntegrationTests/` directory.
 
-Write integration tests as `[Test]` methods returning `async Task`. Inherit
-[`IntegrationTestBase`][integration-test-base] and use the `integration` category.
+#### Writing integration tests
+
+Write integration tests as `async Task` methods. Use `[Test]` for single cases.
+Inherit [`IntegrationTestBase`][integration-test-base] and use the `integration`
+category.
+
+Use `[TestCaseSource]` for parameterized integration tests to avoid fixture
+discovery failures with `[TestCase]`.
+
+Write tests that can run on a single player thread. Use `await MockServer.WaitFor`
+to wait for expected events and `await AsyncTestHelpers.Delay` when you need a
+timed delay.
 
 [integration-test-base]: ./packages/Datadog.Unity/Tests/Integration/IntegrationTestBase.cs
 
