@@ -33,11 +33,12 @@ def publish(
 ) -> None:
     log = get_default_logger()
     version_key(version)
-    if (
-        source.reference_sha(f"tags/{version}")
-        or package.reference_sha(f"tags/{version}")
-        or package.release(version)
-    ):
+    source_tag_sha = source.reference_sha(f"tags/{version}")
+    if source_tag_sha is not None and source_tag_sha != source_sha:
+        raise ValueError(
+            f"Source tag {version} points to {source_tag_sha}; expected {source_sha}"
+        )
+    if package.reference_sha(f"tags/{version}") or package.release(version):
         raise ValueError(f"Release {version} already exists; inspect and recover manually")
     reviewed_pull(source, f"release/{version}", source_sha)
     with tempfile.TemporaryDirectory(prefix="unity-publish-") as scratch:

@@ -2,6 +2,7 @@
 # Apache License Version 2.0. This product includes software developed at Datadog
 # (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
 
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -100,3 +101,39 @@ def test_github_release_marks_prereleases(repository, version, prerelease):
         tag=version, name=version, message="Release notes", target_commitish="a" * 40,
         prerelease=prerelease,
     )
+
+
+@pytest.mark.parametrize("annotated", [False, True])
+def test_tag_creation_reuses_the_same_commit_after_conflict(repository, annotated, caplog):
+    caplog.set_level("INFO")
+    sha = "a" * 40
+    repository.create_git_ref.side_effect = GithubException(422, {"message": "Reference exists"})
+    commit = SimpleNamespace(type="commit", sha=sha)
+    repository.get_git_ref.return_value.object = (
+        SimpleNamespace(type="tag", sha="b" * 40) if annotated else commit
+    )
+    repository.get_git_tag.return_value.object = commit
+
+    github.GitHubOperations(repository.full_name).create_reference("tags/1.7.2", sha)
+
+    repository.create_git_ref.assert_called_once_with("refs/tags/1.7.2", sha)
+    assert f"Reusing tags/1.7.2 at {sha}" in caplog.text
+
+
+@pytest.mark.parametrize(("ref", "status", "existing_sha"), [
+    ("tags/1.7.2", 422, "b" * 40),
+    ("tags/1.7.2", 422, None),
+    ("tags/1.7.2", 403, "a" * 40),
+    ("tags/1.7.2", 500, "a" * 40),
+    ("heads/release/1.7.2", 422, "a" * 40),
+])
+def test_ref_creation_preserves_other_failures(repository, monkeypatch, ref, status, existing_sha):
+    operations = github.GitHubOperations(repository.full_name)
+    error = GithubException(status, {"message": "Creation failed"})
+    repository.create_git_ref.side_effect = error
+    monkeypatch.setattr(operations, "reference_sha", Mock(return_value=existing_sha))
+
+    with pytest.raises(GithubException) as failure:
+        operations.create_reference(ref, "a" * 40)
+
+    assert failure.value is error
