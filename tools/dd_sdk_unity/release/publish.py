@@ -66,8 +66,8 @@ def publish(
         log.info(f"Package archive: {archive}")
         log.info(f"Distribution main: {main_sha}")
         log.info(f"Release notes:\n{notes}")
-        log.info("Distribution diff against main:")
-        log.info(distribution.repository.git.diff(main_sha, "HEAD"))
+        log.info("Distribution change summary against main:")
+        log.info(distribution.repository.git.diff("--stat", main_sha, "HEAD"))
         if dry_run:
             log.info("Skipping tag creation, package push and GitHub publication due to dry run.")
             return
