@@ -149,33 +149,15 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 for (var i = 0; i < options.Length; i++)
                 {
                     var url = $"https://resource.invalid/{viewKey}-options-{i}";
-                    var resource = received.Result.ResourceEvents.Single(value => value.Url == url).rumEvent["resource"];
-                    if (options[i].Status.HasValue)
-                    {
-                        Assert.AreEqual(options[i].Status.Value, resource["status_code"]?.Value<int>());
-                    }
-                    else
-                    {
+                    var resource = received.Result.ResourceEvents.Single(value => value.Url == url);
+                    var (status, size) = options[i];
 #if UNITY_IOS
-                        // The iOS SDK represents omitted status and size as zero.
-                        Assert.That(resource["status_code"]?.Value<long>(), Is.EqualTo(0L));
-#else
-                        Assert.That(resource["status_code"], Is.Null);
+                    // The iOS SDK represents omitted status and size as zero.
+                    status ??= 0;
+                    size ??= 0L;
 #endif
-                    }
-
-                    if (options[i].Size.HasValue)
-                    {
-                        Assert.AreEqual(options[i].Size.Value, resource["size"]?.Value<long>());
-                    }
-                    else
-                    {
-#if UNITY_IOS
-                        Assert.That(resource["size"]?.Value<long>(), Is.EqualTo(0L));
-#else
-                        Assert.That(resource["size"], Is.Null);
-#endif
-                    }
+                    Assert.AreEqual(status, resource.StatusCode);
+                    Assert.AreEqual(size, resource.Size);
                 }
             }
             finally
@@ -315,7 +297,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
         {
             // Native SDKs cache a clock offset for the view. Estimate it from the SDK's
             // view date and our local StartView timestamp, then reuse it for events in that view.
-            return visit.ViewEvents.First().Date - viewStartedAt;
+            return visit.FirstView.Date - viewStartedAt;
         }
 
         private static void AssertTraceAttributes(RumEventDecoder value, string traceId, string spanId, double rulePsr)

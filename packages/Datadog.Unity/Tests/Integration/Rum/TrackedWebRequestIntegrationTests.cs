@@ -47,7 +47,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             }
 
             var received = await MockServer.WaitForClosedView(viewKey);
-            Assert.AreEqual(received.Result.ViewEvents.Last().Session, provider.Current?.SessionId);
+            Assert.AreEqual(received.Result.LatestView.Session, provider.Current?.SessionId);
         }
 
         [Test]
@@ -199,7 +199,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 Assert.AreEqual(headers["traceparent"].Split('-')[1].TrimStart('0'), resource.TraceId.TrimStart('0'));
 #endif
                 Assert.AreEqual(headers["x-datadog-parent-id"], resource.SpanId);
-                Assert.AreEqual(sampler.RulePsr, (float)resource.rumEvent["_dd"]["rule_psr"]);
+                Assert.AreEqual(sampler.RulePsr, resource.RulePsr);
             }
             else
             {

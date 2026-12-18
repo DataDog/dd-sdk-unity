@@ -10,43 +10,31 @@ namespace Datadog.Unity.Tests.Integration.Logs
 {
     public class LogDecoder
     {
-        private readonly Dictionary<string, object> _rawJson;
+        private readonly JObject _attributes;
 
-        public LogDecoder(Dictionary<string, object> rawJson)
+        private LogDecoder(JObject attributes)
         {
-            _rawJson = rawJson;
-        }
-
-        public Dictionary<string, string> Headers { get; private set; }
-
-        public Dictionary<string, object> RawJson
-        {
-            get { return _rawJson; }
+            _attributes = attributes;
         }
 
         public string Status
         {
-            get { return _rawJson["status"] as string; }
+            get { return GetAttribute<string>("status"); }
         }
 
         public string Message
         {
-            get { return _rawJson["message"] as string; }
+            get { return GetAttribute<string>("message"); }
         }
 
         public string ServiceName
         {
-            get { return _rawJson["service"] as string; }
-        }
-
-        public string RawTags
-        {
-            get { return _rawJson["ddtags"] as string; }
+            get { return GetAttribute<string>("service"); }
         }
 
         public string[] Tags
         {
-            get { return RawTags.Split(','); }
+            get { return GetAttribute<string>("ddtags").Split(','); }
         }
 
         public string ApplicationVersion
@@ -54,7 +42,7 @@ namespace Datadog.Unity.Tests.Integration.Logs
             get
             {
 #if UNITY_IOS
-                return _rawJson["version"] as string;
+                return GetAttribute<string>("version");
 #else
                 var tag = Tags.FirstOrDefault(e => e.StartsWith("version:"));
                 return tag == null ? string.Empty : tag.Split(":")[1];
@@ -64,7 +52,7 @@ namespace Datadog.Unity.Tests.Integration.Logs
 
         public string LoggerName
         {
-            get { return GetNestedProperty<string>("logger.name"); }
+            get { return GetAttribute<string>("logger.name"); }
         }
 
         public string SdkVersion
@@ -76,56 +64,56 @@ namespace Datadog.Unity.Tests.Integration.Logs
                 var tag = Tags.FirstOrDefault(value => value.StartsWith(prefix));
                 return tag?.Substring(prefix.Length);
 #else
-                return GetNestedProperty<string>("logger.version");
+                return GetAttribute<string>("logger.version");
 #endif
             }
         }
 
         public string ErrorKind
         {
-            get { return GetNestedProperty<string>("error.kind"); }
+            get { return GetAttribute<string>("error.kind"); }
         }
 
         public string ErrorMessage
         {
-            get { return GetNestedProperty<string>("error.message"); }
+            get { return GetAttribute<string>("error.message"); }
         }
 
         public string ErrorStack
         {
-            get { return GetNestedProperty<string>("error.stack"); }
+            get { return GetAttribute<string>("error.stack"); }
         }
 
         public string UserId
         {
-            get { return GetNestedProperty<string>("usr.id"); }
+            get { return GetAttribute<string>("usr.id"); }
         }
 
         public string UserName
         {
-            get { return GetNestedProperty<string>("usr.name"); }
+            get { return GetAttribute<string>("usr.name"); }
         }
 
         public string UserEmail
         {
-            get { return GetNestedProperty<string>("usr.email"); }
+            get { return GetAttribute<string>("usr.email"); }
         }
 
         public Dictionary<string, object> UserExtraInfo
         {
             get
             {
-                if (_rawJson.TryGetValue("usr", out var value))
+                if (_attributes.TryGetValue("usr", out var value))
                 {
                     return ((JObject)value).ToObject<Dictionary<string, object>>();
                 }
 
-                return _rawJson.Where(e => e.Key.StartsWith("usr."))
-                    .ToDictionary(e => e.Key.Substring(4), e => e.Value);
+                return _attributes.Properties().Where(property => property.Name.StartsWith("usr."))
+                    .ToDictionary(property => property.Name.Substring(4), property => property.Value.ToObject<object>());
             }
         }
 
-        public static List<LogDecoder> LogsFromMockServer(List<MockServerLog> mockServerLogs)
+        internal static List<LogDecoder> LogsFromMockServer(List<MockServerLog> mockServerLogs)
         {
             var logs = new List<LogDecoder>();
             foreach (var mockLog in mockServerLogs)
@@ -134,14 +122,10 @@ namespace Datadog.Unity.Tests.Integration.Logs
                 {
                     mockLog.Requests.ForEach((e) => e.Schemas.ForEach((schema) =>
                     {
-                        var json = schema.ParseDecompressedJsonData<Dictionary<string, object>>();
+                        var json = schema.ParseDecompressedJsonData<JObject>();
                         foreach (var jsonLog in json)
                         {
-                            var log = new LogDecoder(jsonLog)
-                            {
-                                Headers = schema.ParsedHeaders,
-                            };
-                            logs.Add(log);
+                            logs.Add(new LogDecoder(jsonLog));
                         }
                     }));
                 }
@@ -150,22 +134,11 @@ namespace Datadog.Unity.Tests.Integration.Logs
             return logs;
         }
 
-        // Reads nested objects and literal dot-separated keys through the same property path.
-        private T GetNestedProperty<T>(string key)
+        // Reads a literal dotted key or nested property from the log event root.
+        public T GetAttribute<T>(string key)
         {
-            if (_rawJson.TryGetValue(key, out var value))
-            {
-                return (T)value;
-            }
-
-            var parts = key.Split('.');
-            if (!_rawJson.TryGetValue(parts[0], out var root) || !(root is JObject nested))
-            {
-                return default(T);
-            }
-
-            var token = nested.SelectToken(string.Join(".", parts.Skip(1)));
-            return token == null ? default(T) : token.ToObject<T>();
+            var value = _attributes[key] ?? _attributes.SelectToken(key);
+            return value == null ? default : value.Value<T>();
         }
     }
 }

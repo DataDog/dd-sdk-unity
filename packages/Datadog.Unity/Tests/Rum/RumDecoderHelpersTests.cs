@@ -160,11 +160,12 @@ namespace Datadog.Unity.Rum.Tests
             var later = Update(version: 3);
             later["date"] = 100;
 
-            var events = Decode(later, baseline, earlier).Cast<RumViewEventDecoder>().ToList();
+            var events = Decode(later, baseline, earlier);
 
             Assert.AreEqual(3, events.Count);
             CollectionAssert.AreEqual(new long[] { 100, 200, 300 }, events.Select(value => value.Date));
-            var finalRevision = events.Single(value => value.rumEvent["_dd"]["document_version"].Value<int>() == 3);
+            var finalRevision = RumDecoderHelpers.RumSessionsFromEvents(events).Single().Visits.Single().LatestView;
+            Assert.AreEqual(100L, finalRevision.Date);
             Assert.IsFalse(finalRevision.View.IsActive);
             Assert.AreEqual(1, finalRevision.View.ResourceCount);
         }

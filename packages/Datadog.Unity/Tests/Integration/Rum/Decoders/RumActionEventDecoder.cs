@@ -10,11 +10,11 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
     {
         public RumViewInfoDecoder ViewInfo { get; private set; }
 
-        public string ActionType => jsonGetProp<string>(rumEvent, "action.type");
+        public string ActionType => GetAttribute<string>(rumEvent, "action.type");
 
-        public string ActionName => jsonGetProp<string>(rumEvent, "action.target.name");
+        public string ActionName => GetAttribute<string>(rumEvent, "action.target.name");
 
-        public RumActionEventDecoder(JObject rawJson)
+        internal RumActionEventDecoder(JObject rawJson)
             : base(rawJson)
         {
             ViewInfo = new RumViewInfoDecoder(rawJson["view"] as JObject);

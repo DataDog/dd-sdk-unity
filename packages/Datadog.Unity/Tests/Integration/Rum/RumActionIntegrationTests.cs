@@ -51,7 +51,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 Assert.AreEqual("download-123", action.Attributes["action_id"].Value<string>());
                 Assert.AreEqual("global", action.Attributes[globalAttribute].Value<string>());
                 Assert.AreEqual("scenario view", action.Attributes["view_context"].Value<string>());
-                Assert.AreEqual(true, action.Attributes["action_context"]["completed"].Value<bool>());
+                Assert.AreEqual(true, action.GetAttribute<bool?>("action_context.completed"));
             }
             finally
             {
@@ -133,7 +133,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual(viewName, action.ViewInfo.Name);
             Assert.AreEqual(UnityEngine.Application.version, action.ddtags["version"]);
             Assert.AreEqual(DatadogSdk.SdkVersion, action.ddtags["sdk_version"]);
-            Assert.IsNull(action.Attributes["_dd.timestamp"]);
+            Assert.IsNull(action.GetAttribute<JToken>("_dd.timestamp"));
         }
     }
 }

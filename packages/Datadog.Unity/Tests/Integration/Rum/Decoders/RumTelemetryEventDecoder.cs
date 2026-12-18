@@ -8,31 +8,29 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 {
     public class RumTelemetryEventDecoder : RumEventDecoder
     {
-        public string TelemetryType => jsonGetProp<string>(rumEvent, "telemetry.type");
-
-        public string SdkService => jsonGetProp<string>(rumEvent, "service");
+        public string TelemetryType => GetAttribute<string>(rumEvent, "telemetry.type");
 
 #if UNITY_WEBGL
-        public string ConfigurationSource => jsonGetProp<string>(rumEvent, "telemetry.configuration.source");
+        public string ConfigurationSource => GetAttribute<string>(rumEvent, "telemetry.configuration.source");
 
-        public string ConfigurationSdkVersion => jsonGetProp<string>(rumEvent, "telemetry.configuration.sdk_version");
+        public string ConfigurationSdkVersion => GetAttribute<string>(rumEvent, "telemetry.configuration.sdk_version");
 #else
-        public string ConfigurationSource => jsonGetProp<string>(rumEvent, "source");
+        public string ConfigurationSource => GetAttribute<string>(rumEvent, "source");
 
-        public string ConfigurationSdkVersion => jsonGetProp<string>(rumEvent, "version");
+        public string ConfigurationSdkVersion => GetAttribute<string>(rumEvent, "version");
 #endif
 
-        public float TelemetrySampleRate => jsonGetProp<float>(rumEvent, "telemetry.configuration.telemetry_sample_rate");
+        public float TelemetrySampleRate => GetAttribute<float>(rumEvent, "telemetry.configuration.telemetry_sample_rate");
 
-        public string Status => jsonGetProp<string>(rumEvent, "telemetry.status");
+        public string Message => GetAttribute<string>(rumEvent, "telemetry.message");
 
-        public string Message => jsonGetProp<string>(rumEvent, "telemetry.message");
+        public string Reason => GetAttribute<string>(rumEvent, "telemetry.reason");
 
-        public string ErrorStack => jsonGetProp<string>(rumEvent, "telemetry.error.stack");
+        public string ErrorStack => GetAttribute<string>(rumEvent, "telemetry.error.stack");
 
-        public string ErrorKind => jsonGetProp<string>(rumEvent, "telemetry.error.kind");
+        public string ErrorKind => GetAttribute<string>(rumEvent, "telemetry.error.kind");
 
-        public RumTelemetryEventDecoder(JObject rawJson)
+        internal RumTelemetryEventDecoder(JObject rawJson)
             : base(rawJson)
         {
         }

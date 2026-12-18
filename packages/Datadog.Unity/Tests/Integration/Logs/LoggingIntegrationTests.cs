@@ -20,17 +20,18 @@ namespace Datadog.Unity.Tests.Integration.Logs
 {
     public class LoggingIntegrationTests : IntegrationTestBase
     {
-        private static readonly object[][] AttributeDestinations =
+        private static readonly object[][] AttributeSources =
         {
-            new object[] { "logs" },
-            new object[] { "user" },
-            new object[] { "extra" },
+            new object[] { nameof(DatadogSdk.AddLogsAttributes) },
+            new object[] { nameof(DatadogSdk.SetUserInfo) },
+            new object[] { nameof(DatadogSdk.AddUserExtraInfo) },
         };
 
-        [TestCaseSource(nameof(AttributeDestinations))]
+        [TestCaseSource(nameof(AttributeSources))]
         [Category("integration")]
+        // This scenario requires a second managed thread.
         [UnityPlatform(exclude = new[] { RuntimePlatform.WebGLPlayer })]
-        public async Task AttributeConversionCanLogFromAnotherThread(string destination)
+        public async Task AttributeConversionCanLogFromAnotherThread(string attributeSource)
         {
             var sdk = DatadogSdk.Instance;
             sdk.SetTrackingConsent(TrackingConsent.Granted);
@@ -49,20 +50,20 @@ namespace Datadog.Unity.Tests.Integration.Logs
             var attributes = new Dictionary<string, object> { { key, Values() } };
             try
             {
-                switch (destination)
+                switch (attributeSource)
                 {
-                    case "logs":
+                    case nameof(DatadogSdk.AddLogsAttributes):
                         sdk.AddLogsAttributes(attributes);
                         break;
-                    case "user":
+                    case nameof(DatadogSdk.SetUserInfo):
                         sdk.SetUserInfo("conversion-user", extraInfo: attributes);
                         break;
-                    case "extra":
+                    case nameof(DatadogSdk.AddUserExtraInfo):
                         sdk.SetUserInfo("conversion-user");
                         sdk.AddUserExtraInfo(attributes);
                         break;
                     default:
-                        throw new ArgumentOutOfRangeException(nameof(destination), destination, null);
+                        throw new ArgumentOutOfRangeException(nameof(attributeSource), attributeSource, null);
                 }
 
                 var completed = await Task.WhenAny(conversion.Task, Task.Delay(TimeSpan.FromSeconds(5)));
@@ -72,10 +73,9 @@ namespace Datadog.Unity.Tests.Integration.Logs
                 var received = await MockServer.WaitFor(
                     select: snapshot => snapshot.Logs.FirstOrDefault(log => log.Message == message),
                     until: log => log != null);
-                var actual = destination == "logs"
-                    ? JObject.FromObject(received.Result.RawJson)
-                    : JObject.FromObject(received.Result.UserExtraInfo);
-                CollectionAssert.AreEqual(new[] { 42 }, actual[key].Values<int>());
+                var attributePath = attributeSource == nameof(DatadogSdk.AddLogsAttributes) ? key : $"usr.{key}";
+                var actual = received.Result.GetAttribute<JToken>(attributePath);
+                CollectionAssert.AreEqual(new[] { 42 }, actual.Values<int>());
             }
             finally
             {
@@ -189,13 +189,14 @@ namespace Datadog.Unity.Tests.Integration.Logs
                 select: snapshot => snapshot.Logs.Where(log => log.Message == message).ToList(),
                 until: logs => logs.Count >= 1);
             Assert.AreEqual(1, received.Result.Count);
-            var actual = JObject.FromObject(received.Result.Single().RawJson);
+            var actual = received.Result.Single();
             var expected = JObject.FromObject(attributes);
 
             var mismatches = new List<string>();
             foreach (var property in expected.Properties())
             {
-                if (!actual.TryGetValue(property.Name, out var value))
+                var value = actual.GetAttribute<JToken>(property.Name);
+                if (value == null)
                 {
                     mismatches.Add($"Missing attribute '{property.Name}'.");
                     continue;
@@ -321,9 +322,10 @@ namespace Datadog.Unity.Tests.Integration.Logs
             Assert.AreEqual(received.Result.Count, received.Result.Select(log => log.Message).Distinct().Count());
             foreach (var log in received.Result)
             {
-                var worker = Convert.ToInt32(log.RawJson["worker"]);
+                var worker = log.GetAttribute<int?>("worker");
+                Assert.IsNotNull(worker, "The worker attribute is missing");
                 var owner = worker % 2 == 0 ? "first" : "second";
-                Assert.AreEqual(owner, log.RawJson["logger_owner"]);
+                Assert.AreEqual(owner, log.GetAttribute<string>("logger_owner"));
                 Assert.AreEqual($"{owner}-concurrent-logger", log.LoggerName);
                 CollectionAssert.Contains(log.Tags, $"owner:{owner}");
                 CollectionAssert.DoesNotContain(log.Tags, $"owner:{(owner == "first" ? "second" : "first")}");
@@ -357,10 +359,10 @@ namespace Datadog.Unity.Tests.Integration.Logs
             var debugLog = logs[0];
             Assert.AreEqual("debug", debugLog.Status);
             Assert.AreEqual("debug message", debugLog.Message);
-            Assert.AreEqual("string value", (string)debugLog.RawJson["logger-attribute1"]);
-            Assert.AreEqual(1000, (long)debugLog.RawJson["logger-attribute2"]);
-            Assert.IsFalse(debugLog.RawJson.ContainsKey("global-attribute-1"));
-            Assert.IsFalse(debugLog.RawJson.ContainsKey("global-attribute-2"));
+            Assert.AreEqual("string value", debugLog.GetAttribute<string>("logger-attribute1"));
+            Assert.AreEqual(1000, debugLog.GetAttribute<long>("logger-attribute2"));
+            Assert.IsNull(debugLog.GetAttribute<JToken>("global-attribute-1"));
+            Assert.IsNull(debugLog.GetAttribute<JToken>("global-attribute-2"));
 #if !UNITY_WEBGL
             // The WebGL logger bridge does not apply per-logger service overrides.
             Assert.AreEqual("logging.service", debugLog.ServiceName);
@@ -369,7 +371,7 @@ namespace Datadog.Unity.Tests.Integration.Logs
             Assert.Contains("tag1:second-value", debugLog.Tags);
             Assert.Contains("my-tag", debugLog.Tags);
             Assert.AreEqual("not_silent_logger", debugLog.LoggerName);
-            Assert.AreEqual("string", debugLog.RawJson["stringAttribute"]);
+            Assert.AreEqual("string", debugLog.GetAttribute<string>("stringAttribute"));
 
             var infoLog = logs[1];
             Assert.AreEqual("info", infoLog.Status);
@@ -380,13 +382,12 @@ namespace Datadog.Unity.Tests.Integration.Logs
             Assert.Contains("tag1:tag-value", infoLog.Tags);
             Assert.Contains("tag1:second-value", infoLog.Tags);
             CollectionAssert.DoesNotContain(infoLog.Tags, "my-tag");
-            Assert.AreEqual("string value", (string)infoLog.RawJson["logger-attribute1"]);
-            Assert.AreEqual("value-1", (string)infoLog.RawJson["global-attribute-1"]);
-            Assert.AreEqual(1255, (long)infoLog.RawJson["global-attribute-2"]);
-            Assert.AreEqual(1000, (long)infoLog.RawJson["logger-attribute2"]);
-            var nestedAttribute = infoLog.RawJson["nestedAttribute"] as JObject;
-            Assert.AreEqual("test", (string)nestedAttribute["internal"]);
-            Assert.AreEqual(true, (bool)nestedAttribute["isValid"]);
+            Assert.AreEqual("string value", infoLog.GetAttribute<string>("logger-attribute1"));
+            Assert.AreEqual("value-1", infoLog.GetAttribute<string>("global-attribute-1"));
+            Assert.AreEqual(1255, infoLog.GetAttribute<long>("global-attribute-2"));
+            Assert.AreEqual(1000, infoLog.GetAttribute<long>("logger-attribute2"));
+            Assert.AreEqual("test", infoLog.GetAttribute<string>("nestedAttribute.internal"));
+            Assert.AreEqual(true, infoLog.GetAttribute<bool?>("nestedAttribute.isValid"));
 
             var warnLog = logs[2];
             Assert.AreEqual("warn", warnLog.Status);
@@ -397,11 +398,11 @@ namespace Datadog.Unity.Tests.Integration.Logs
             Assert.Contains("tag1:tag-value", warnLog.Tags);
             Assert.Contains("tag1:second-value", warnLog.Tags);
             CollectionAssert.DoesNotContain(warnLog.Tags, "my-tag");
-            Assert.AreEqual("string value", (string)warnLog.RawJson["logger-attribute1"]);
-            Assert.AreEqual("value-1", (string)warnLog.RawJson["global-attribute-1"]);
-            Assert.AreEqual(1255, (long)warnLog.RawJson["global-attribute-2"]);
-            Assert.AreEqual(1000, (long)warnLog.RawJson["logger-attribute2"]);
-            Assert.AreEqual(10.34, (double)warnLog.RawJson["doubleAttribute"]);
+            Assert.AreEqual("string value", warnLog.GetAttribute<string>("logger-attribute1"));
+            Assert.AreEqual("value-1", warnLog.GetAttribute<string>("global-attribute-1"));
+            Assert.AreEqual(1255, warnLog.GetAttribute<long>("global-attribute-2"));
+            Assert.AreEqual(1000, warnLog.GetAttribute<long>("logger-attribute2"));
+            Assert.AreEqual(10.34, warnLog.GetAttribute<double>("doubleAttribute"));
 
             var errorLog = logs[3];
             Assert.AreEqual("error", errorLog.Status);
@@ -412,11 +413,11 @@ namespace Datadog.Unity.Tests.Integration.Logs
             CollectionAssert.DoesNotContain(errorLog.Tags, "tag1:tag-value");
             CollectionAssert.DoesNotContain(errorLog.Tags, "tag1:second-value");
             CollectionAssert.DoesNotContain(errorLog.Tags, "my-tag");
-            Assert.IsFalse(errorLog.RawJson.ContainsKey("logger-attribute1"));
-            Assert.AreEqual(1000, (long)errorLog.RawJson["logger-attribute2"]);
-            Assert.AreEqual("value-1", (string)errorLog.RawJson["global-attribute-1"]);
-            Assert.IsFalse(errorLog.RawJson.ContainsKey("global-attribute-2"));
-            Assert.AreEqual("value", (string)errorLog.RawJson["attribute"]);
+            Assert.IsNull(errorLog.GetAttribute<JToken>("logger-attribute1"));
+            Assert.AreEqual(1000, errorLog.GetAttribute<long>("logger-attribute2"));
+            Assert.AreEqual("value-1", errorLog.GetAttribute<string>("global-attribute-1"));
+            Assert.IsNull(errorLog.GetAttribute<JToken>("global-attribute-2"));
+            Assert.AreEqual("value", errorLog.GetAttribute<string>("attribute"));
             Assert.AreEqual("user-id", errorLog.UserId);
             Assert.AreEqual("user-name", errorLog.UserName);
             Assert.AreEqual("user@example.com", errorLog.UserEmail);
@@ -431,10 +432,10 @@ namespace Datadog.Unity.Tests.Integration.Logs
             CollectionAssert.DoesNotContain(userInfoLog.Tags, "tag1:tag-value");
             CollectionAssert.DoesNotContain(userInfoLog.Tags, "tag1:second-value");
             CollectionAssert.DoesNotContain(userInfoLog.Tags, "my-tag");
-            Assert.IsFalse(userInfoLog.RawJson.ContainsKey("logger-attribute1"));
-            Assert.AreEqual(1000, (long)userInfoLog.RawJson["logger-attribute2"]);
-            Assert.AreEqual("value-1", (string)userInfoLog.RawJson["global-attribute-1"]);
-            Assert.IsFalse(userInfoLog.RawJson.ContainsKey("global-attribute-2"));
+            Assert.IsNull(userInfoLog.GetAttribute<JToken>("logger-attribute1"));
+            Assert.AreEqual(1000, userInfoLog.GetAttribute<long>("logger-attribute2"));
+            Assert.AreEqual("value-1", userInfoLog.GetAttribute<string>("global-attribute-1"));
+            Assert.IsNull(userInfoLog.GetAttribute<JToken>("global-attribute-2"));
             Assert.AreEqual("user-id", userInfoLog.UserId);
             Assert.AreEqual("user-name", userInfoLog.UserName);
             Assert.AreEqual("user@example.com", userInfoLog.UserEmail);
@@ -451,10 +452,10 @@ namespace Datadog.Unity.Tests.Integration.Logs
             CollectionAssert.DoesNotContain(exceptionLog.Tags, "tag1:second-value");
             CollectionAssert.DoesNotContain(exceptionLog.Tags, "my-tag");
             Assert.AreEqual("System.InvalidOperationException", exceptionLog.ErrorKind);
-            Assert.IsFalse(exceptionLog.RawJson.ContainsKey("logger-attribute1"));
-            Assert.AreEqual(1000, (long)exceptionLog.RawJson["logger-attribute2"]);
-            Assert.AreEqual("value-1", (string)exceptionLog.RawJson["global-attribute-1"]);
-            Assert.IsFalse(exceptionLog.RawJson.ContainsKey("global-attribute-2"));
+            Assert.IsNull(exceptionLog.GetAttribute<JToken>("logger-attribute1"));
+            Assert.AreEqual(1000, exceptionLog.GetAttribute<long>("logger-attribute2"));
+            Assert.AreEqual("value-1", exceptionLog.GetAttribute<string>("global-attribute-1"));
+            Assert.IsNull(exceptionLog.GetAttribute<JToken>("global-attribute-2"));
             Assert.AreEqual("Error Message", exceptionLog.ErrorMessage);
             Assert.NotNull(exceptionLog.ErrorStack);
 

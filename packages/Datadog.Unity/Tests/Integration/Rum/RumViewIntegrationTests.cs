@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Datadog.Unity.Tests.Integration.Rum.Decoders;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -38,15 +37,12 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 });
                 rum.StopView(key, new Dictionary<string, object> { { "finished", true } });
 
-                var received = await MockServer.WaitFor(
-                    select: snapshot => snapshot.RumEvents.OfType<RumViewEventDecoder>()
-                        .FirstOrDefault(view => view.View.Name == name && !view.View.IsActive
-                            && view.Attributes?["finished"]?.Value<bool>() == true),
-                    until: view => view != null);
-                var view = received.Result;
+                var received = await MockServer.WaitForClosedView(
+                    name, visit => visit.LatestView.GetAttribute<bool?>("finished") == true);
+                var view = received.Result.LatestView;
                 Assert.AreEqual(name, view.View.Name);
                 Assert.AreEqual("view", view.Attributes[attribute].Value<string>());
-                Assert.AreEqual(true, view.Attributes["nested"]["enabled"].Value<bool>());
+                Assert.AreEqual(true, view.GetAttribute<bool?>("nested.enabled"));
             }
             finally
             {
@@ -83,22 +79,13 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 RumScenario.CloseView(secondKey);
                 activeView = null;
 
-                var received = await MockServer.WaitFor(
-                    select: snapshot => snapshot.RumEvents.OfType<RumViewEventDecoder>()
-                        .Where(view => !view.View.IsActive
-                            && (view.View.Name == firstKey || view.View.Name == secondKey)).ToList(),
-                    until: views => views.Any(view => view.View.Name == firstKey)
-                        && views.Any(view => view.View.Name == secondKey));
-                var first = received.Result.Where(view => view.View.Name == firstKey)
-                    .OrderBy(view => RumEventDecoder.jsonGetProp<long>(view.rumEvent, "_dd.document_version")).Last();
-                var second = received.Result.Where(view => view.View.Name == secondKey)
-                    .OrderBy(view => RumEventDecoder.jsonGetProp<long>(view.rumEvent, "_dd.document_version")).Last();
+                var received = await MockServer.WaitForClosedView(secondKey);
+                var first = received.Snapshot.RumVisits.Single(visit => visit.Name == firstKey).LatestView;
+                var second = received.Result.LatestView;
                 Assert.AreEqual(firstKey, first.View.Name);
                 Assert.AreEqual(secondKey, second.View.Name);
-                Assert.IsNotNull(first.Attributes?[attribute], $"First closed view lost global attribute '{attribute}': {first.rumEvent}");
-                Assert.AreEqual("global", first.Attributes[attribute].Value<string>(), first.rumEvent.ToString());
-                Assert.IsNotNull(first.FeatureFlags?["scenario_flag"], $"First closed view lost feature flag: {first.rumEvent}");
-                Assert.AreEqual("variant-b", first.FeatureFlags["scenario_flag"].Value<string>(), first.rumEvent.ToString());
+                Assert.AreEqual("global", first.Attributes?[attribute]?.Value<string>(), $"First closed view global attribute '{attribute}'");
+                Assert.AreEqual("variant-b", first.FeatureFlags?["scenario_flag"]?.Value<string>(), "First closed view feature flag");
                 Assert.IsNull(second.Attributes?[attribute]);
                 Assert.IsNull(second.FeatureFlags?["scenario_flag"]);
             }

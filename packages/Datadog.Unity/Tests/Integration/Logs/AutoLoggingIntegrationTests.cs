@@ -33,7 +33,7 @@ namespace Datadog.Unity.Tests.Integration.Logs
 
             foreach (var log in logs)
             {
-                Assert.AreEqual("attribute_value", (string)log.RawJson["attribute_1"]);
+                Assert.AreEqual("attribute_value", log.GetAttribute<string>("attribute_1"));
             }
 
             var infoLog = logs[0];

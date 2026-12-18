@@ -11,7 +11,7 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 {
     public class RumEventDecoder
     {
-        public readonly JObject rumEvent;
+        internal readonly JObject rumEvent;
 
         public string EventType
         {
@@ -20,12 +20,12 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 
         public string Session
         {
-            get => jsonGetProp<string>(rumEvent, "session.id");
+            get => GetAttribute<string>(rumEvent, "session.id");
         }
 
         public long Date
         {
-            get => jsonGetProp<long>(rumEvent, "date");
+            get => GetAttribute<long>(rumEvent, "date");
         }
 
         public Dictionary<string, string> ddtags
@@ -60,17 +60,17 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 
         public JObject FeatureFlags => rumEvent["feature_flags"] as JObject;
 
+        // Reads a literal dotted key or nested property from the event root, then from context.
         public T GetAttribute<T>(string key)
         {
-            var value = JsonGetToken(rumEvent, key) ?? JsonGetToken(Attributes, key);
-            return value == null ? default : value.Value<T>();
+            return GetAttribute<T>(rumEvent, key, Attributes);
         }
 
-        public string UserName => jsonGetProp<string>(rumEvent, "usr.name");
+        public string UserName => GetAttribute<string>(rumEvent, "usr.name");
 
-        public string UserId => jsonGetProp<string>(rumEvent, "usr.id");
+        public string UserId => GetAttribute<string>(rumEvent, "usr.id");
 
-        public string UserEmail => jsonGetProp<string>(rumEvent, "usr.email");
+        public string UserEmail => GetAttribute<string>(rumEvent, "usr.email");
 
         public JObject UserAttributes => rumEvent["usr"] as JObject;
 
@@ -79,7 +79,7 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
             rumEvent = rawJson;
         }
 
-        public static RumEventDecoder fromJson(JObject eventJson)
+        internal static RumEventDecoder FromJson(JObject eventJson)
         {
             var type = eventJson.Value<string>("type");
             switch (type)
@@ -89,7 +89,7 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
                 case "error": return new RumErrorEventDecoder(eventJson);
                 case "resource": return new RumResourceEventDecoder(eventJson);
                 case "telemetry": return new RumTelemetryEventDecoder(eventJson);
-                case "long_task": return new RumLongTaskEventDecoder(eventJson);
+                case "long_task": return new RumEventDecoder(eventJson);
                 default:
                     Debug.Log($"Unknown RUM event type: {type}");
                     break;
@@ -98,27 +98,27 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
             return null;
         }
 
-        // Read a nested property or a literal dotted key.
-        public static T jsonGetProp<T>(JObject eventJson, string key)
+        // Reads a literal dotted key or nested property from the supplied JSON.
+        internal static T GetAttribute<T>(JObject source, string key, JObject fallback = null)
         {
-            var value = JsonGetToken(eventJson, key);
+            var value = FindAttribute(source, key) ?? FindAttribute(fallback, key);
             return value == null ? default : value.Value<T>();
         }
 
-        private static JToken JsonGetToken(JObject eventJson, string key)
+        private static JToken FindAttribute(JObject source, string key)
         {
-            if (eventJson == null)
+            if (source == null)
             {
                 return null;
             }
 
-            var value = eventJson[key];
+            var value = source[key];
             if (value != null)
             {
                 return value;
             }
 
-            JToken current = eventJson;
+            JToken current = source;
             foreach (var part in key.Split('.'))
             {
                 if (current is not JObject currentObject)

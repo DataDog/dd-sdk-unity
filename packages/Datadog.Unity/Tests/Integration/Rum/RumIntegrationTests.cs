@@ -54,7 +54,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
 
             var firstVisit = visits[0];
             Assert.AreEqual("First Screen", firstVisit.Name);
-            Assert.AreEqual(1, firstVisit.ViewEvents.First().Attributes["onboarding_stage"].Value<int>());
+            Assert.AreEqual(1, firstVisit.FirstView.Attributes["onboarding_stage"].Value<int>());
 
             var secondVisit = visits[1];
             Assert.AreEqual(1, secondVisit.ErrorEvents.Count);
@@ -71,7 +71,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual("first_call", errorEvent.Attributes["error_attribute"].Value<string>());
             Assert.AreEqual(1, errorEvent.Attributes["onboarding_stage"].Value<int>());
 
-            var finalSecondVisitView = secondVisit.ViewEvents.Last();
+            var finalSecondVisitView = secondVisit.LatestView;
             Assert.AreEqual("True", finalSecondVisitView.FeatureFlags["mock_flag_a"].Value<string>());
             Assert.AreEqual("mock_value", finalSecondVisitView.FeatureFlags["mock_flag_b"].Value<string>());
             Assert.AreEqual("user-id", finalSecondVisitView.UserId);
@@ -80,7 +80,7 @@ namespace Datadog.Unity.Tests.Integration.Rum
             Assert.AreEqual("property", finalSecondVisitView.UserAttributes["extra"].ToString());
 
             var automaticVisit = visits[2];
-            var visitView = automaticVisit.ViewEvents.Last();
+            var visitView = automaticVisit.LatestView;
             Assert.AreEqual(visitView.View.Name, "EmptyScene");
             Assert.IsNotNull(visitView.Attributes["is_sub_scene"].Value<bool>());
             Assert.AreEqual(true, visitView.Attributes["is_loaded"].Value<bool>());
