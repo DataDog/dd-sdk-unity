@@ -11,27 +11,29 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 
         public RumViewInfoDecoder ViewInfo { get; private set; }
 
-        public string Url => jsonGetProp<string>(rumEvent, "resource.url");
+        public string Url => GetAttribute<string>(rumEvent, "resource.url");
 
-        public int StatusCode => jsonGetProp<int>(rumEvent, "resource.status_code");
+        public int? StatusCode => GetAttribute<JToken>(rumEvent, "resource.status_code")?.Value<int>();
 
-        public string ResourceType => jsonGetProp<string>(rumEvent, "resource.type");
+        public string ResourceType => GetAttribute<string>(rumEvent, "resource.type");
 
-        public long Duration => jsonGetProp<long>(rumEvent, "resource.duration");
+        public long Duration => GetAttribute<long>(rumEvent, "resource.duration");
 
-        public string Method => jsonGetProp<string>(rumEvent, "resource.method");
+        public string Method => GetAttribute<string>(rumEvent, "resource.method");
 
-        public int Size => jsonGetProp<int>(rumEvent, "resource.size");
+        public long? Size => GetAttribute<JToken>(rumEvent, "resource.size")?.Value<long>();
 
-        public string TraceId => jsonGetProp<string>(rumEvent, "_dd.trace_id");
+        public string TraceId => GetAttribute<string>(rumEvent, "_dd.trace_id");
 
-        public string SpanId => jsonGetProp<string>(rumEvent, "_dd.span_id");
+        public string SpanId => GetAttribute<string>(rumEvent, "_dd.span_id");
 
-        public JObject RequestHeaders => jsonGetProp<JObject>(rumEvent, "resource.request.headers");
+        public float? RulePsr => GetAttribute<float?>(rumEvent, "_dd.rule_psr");
 
-        public JObject ResponseHeaders => jsonGetProp<JObject>(rumEvent, "resource.response.headers");
+        public JObject RequestHeaders => GetAttribute<JObject>(rumEvent, "resource.request.headers");
 
-        public RumResourceEventDecoder(JObject rawJson)
+        public JObject ResponseHeaders => GetAttribute<JObject>(rumEvent, "resource.response.headers");
+
+        internal RumResourceEventDecoder(JObject rawJson)
             : base(rawJson)
         {
             ViewInfo = new RumViewInfoDecoder(rawJson["view"] as JObject);

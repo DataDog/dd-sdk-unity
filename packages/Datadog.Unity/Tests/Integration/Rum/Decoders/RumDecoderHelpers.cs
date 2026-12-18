@@ -40,14 +40,14 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
             var rumEvents = new List<RumEventDecoder>();
             var views = new Dictionary<string, JObject>();
             foreach (var json in jsonEvents
-                .OrderBy(value => RumEventDecoder.jsonGetProp<long>(value, "_dd.document_version")))
+                .OrderBy(value => RumEventDecoder.GetAttribute<long>(value, "_dd.document_version")))
             {
                 var materialized = json;
                 var type = json.Value<string>("type");
                 if (type == "view" || type == "view_update")
                 {
-                    var key = $"{RumEventDecoder.jsonGetProp<string>(json, "session.id")}/" +
-                              RumEventDecoder.jsonGetProp<string>(json, "view.id");
+                    var key = $"{RumEventDecoder.GetAttribute<string>(json, "session.id")}/" +
+                              RumEventDecoder.GetAttribute<string>(json, "view.id");
                     if (type == "view_update")
                     {
                         // A server reset can remove the baseline for an earlier test's view.
@@ -62,7 +62,7 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
                     views[key] = materialized;
                 }
 
-                var rumEvent = RumEventDecoder.fromJson(materialized);
+                var rumEvent = RumEventDecoder.FromJson(materialized);
                 if (rumEvent != null)
                 {
                     rumEvents.Add(rumEvent);

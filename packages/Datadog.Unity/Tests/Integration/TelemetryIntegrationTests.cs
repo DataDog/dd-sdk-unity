@@ -86,10 +86,7 @@ namespace Datadog.Unity.Tests.Integration
             Assert.AreEqual("System.InvalidOperationException", exceptionEvent.ErrorKind);
 
             var attributedEvent = telemetryEvents.Single(value => value.Message == expectedMessages[3]);
-            Assert.AreEqual(
-                "invalid_tag",
-                RumEventDecoder.jsonGetProp<string>(attributedEvent.rumEvent, "telemetry.reason"),
-                attributedEvent.rumEvent["telemetry"]?.ToString());
+            Assert.AreEqual("invalid_tag", attributedEvent.Reason);
         }
     }
 

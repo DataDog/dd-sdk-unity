@@ -11,21 +11,21 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
     {
         public RumViewInfoDecoder ViewInfo { get; private set; }
 
-        public string ErrorType => jsonGetProp<string>(rumEvent, "error.type");
+        public string ErrorType => GetAttribute<string>(rumEvent, "error.type");
 
-        public string Message => jsonGetProp<string>(rumEvent, "error.message");
+        public string Message => GetAttribute<string>(rumEvent, "error.message");
 
-        public string Stack => jsonGetProp<string>(rumEvent, "error.stack");
+        public string Stack => GetAttribute<string>(rumEvent, "error.stack");
 
-        public string Source => jsonGetProp<string>(rumEvent, "error.source");
+        public string Source => GetAttribute<string>(rumEvent, "error.source");
 
-        public string SourceType => jsonGetProp<string>(rumEvent, "error.source_type");
+        public string SourceType => GetAttribute<string>(rumEvent, "error.source_type");
 
-        public string ResourceUrl => jsonGetProp<string>(rumEvent, "error.resource.url");
+        public string ResourceUrl => GetAttribute<string>(rumEvent, "error.resource.url");
 
-        public string ResourceMethod => jsonGetProp<string>(rumEvent, "error.resource.method");
+        public string ResourceMethod => GetAttribute<string>(rumEvent, "error.resource.method");
 
-        public RumErrorEventDecoder(JObject rawJson)
+        internal RumErrorEventDecoder(JObject rawJson)
             : base(rawJson)
         {
             ViewInfo = new RumViewInfoDecoder(rawJson["view"] as JObject);

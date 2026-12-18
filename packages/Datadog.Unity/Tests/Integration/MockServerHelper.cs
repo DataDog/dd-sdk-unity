@@ -100,7 +100,7 @@ namespace Datadog.Unity.Tests.Integration
         {
             return WaitFor(
                 select: snapshot => snapshot.RumVisits.SingleOrDefault(visit => visit.Name == viewName),
-                until: visit => visit != null && visit.ViewEvents.Any(view => !view.View.IsActive) && (childrenReady?.Invoke(visit) ?? true));
+                until: visit => visit?.LatestView.View.IsActive == false && (childrenReady?.Invoke(visit) ?? true));
         }
 
         private static void EnsureSuccess(UnityWebRequest request)

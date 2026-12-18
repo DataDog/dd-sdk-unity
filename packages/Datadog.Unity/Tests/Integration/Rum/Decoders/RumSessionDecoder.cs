@@ -4,7 +4,6 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using Datadog.Unity.Rum;
 using UnityEngine;
 
 namespace Datadog.Unity.Tests.Integration.Rum.Decoders
@@ -13,26 +12,12 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
     {
         public readonly List<RumViewVisit> Visits;
 
-        public RumSessionDecoder(List<RumEventDecoder> events, bool shouldDiscardApplicationLaunch = true)
+        internal RumSessionDecoder(List<RumEventDecoder> events)
         {
-            var orderedEvents = events.OrderBy(e => e.Date);
-
-            var viewVisitsById = new Dictionary<string, RumViewVisit>();
-            foreach (var rumEvent in orderedEvents.Where(e => e is RumViewEventDecoder))
-            {
-                var viewEvent = (RumViewEventDecoder)rumEvent;
-
-                var viewId = viewEvent.View.Id;
-                if (!viewVisitsById.ContainsKey(viewEvent.View.Id))
-                {
-                    viewVisitsById.Add(viewId, new RumViewVisit(
-                        id: viewId,
-                        name: viewEvent.View.Name,
-                        path: viewEvent.View.Path));
-                }
-
-                viewVisitsById[viewEvent.View.Id].ViewEvents.Add(viewEvent);
-            }
+            var orderedEvents = events.OrderBy(e => e.Date).ToList();
+            var viewVisitsById = orderedEvents.OfType<RumViewEventDecoder>()
+                .GroupBy(view => view.View.Id)
+                .ToDictionary(group => group.Key, group => new RumViewVisit(group.ToList()));
 
             // Add other events to their view visits
             foreach (var rumEvent in orderedEvents.Where(e => e is not RumViewEventDecoder))
@@ -66,13 +51,7 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
                 }
             }
 
-            var visits = viewVisitsById.Values.ToList();
-            if (shouldDiscardApplicationLaunch)
-            {
-                visits = visits.Where(x => x.Name != "ApplicationLaunch").ToList();
-            }
-
-            Visits = visits;
+            Visits = viewVisitsById.Values.Where(visit => visit.Name != "ApplicationLaunch").ToList();
         }
     }
 }

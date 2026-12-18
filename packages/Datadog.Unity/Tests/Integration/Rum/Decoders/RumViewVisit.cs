@@ -3,27 +3,33 @@
 // Copyright 2023-Present Datadog, Inc.
 
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 {
     public class RumViewVisit
     {
-        public string Id { get; private set; }
+        private readonly List<RumViewEventDecoder> _viewEvents;
 
-        public string Name { get; private set; }
+        public string Id { get; }
 
-        public string Path { get; private set; }
+        public string Name { get; }
 
-        public List<RumViewEventDecoder> ViewEvents = new ();
         public List<RumActionEventDecoder> ActionEvents = new ();
         public List<RumErrorEventDecoder> ErrorEvents = new ();
         public List<RumResourceEventDecoder> ResourceEvents = new ();
 
-        public RumViewVisit(string id, string name, string path)
+        public RumViewEventDecoder FirstView => _viewEvents[0];
+
+        public RumViewEventDecoder LatestView => _viewEvents
+            .OrderBy(view => RumEventDecoder.GetAttribute<long>(view.rumEvent, "_dd.document_version"))
+            .Last();
+
+        internal RumViewVisit(List<RumViewEventDecoder> viewEvents)
         {
-            Id = id;
-            Name = name;
-            Path = path;
+            _viewEvents = viewEvents;
+            Id = FirstView.View.Id;
+            Name = FirstView.View.Name;
         }
     }
 }

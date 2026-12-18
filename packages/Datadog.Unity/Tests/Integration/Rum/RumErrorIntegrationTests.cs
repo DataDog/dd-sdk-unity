@@ -58,8 +58,8 @@ namespace Datadog.Unity.Tests.Integration.Rum
                 Assert.AreEqual(key, error.ViewInfo.Name);
                 Assert.AreEqual("error-view", error.Attributes["view_context"].Value<string>());
                 Assert.AreEqual("load", error.Attributes["operation"].Value<string>());
-                Assert.AreEqual("load-error-group", error.rumEvent["error"]?["fingerprint"]?.Value<string>());
-                Assert.IsNull(error.Attributes["_dd.timestamp"]);
+                Assert.AreEqual("load-error-group", error.GetAttribute<string>("error.fingerprint"));
+                Assert.IsNull(error.GetAttribute<JToken>("_dd.timestamp"));
             }
             finally
             {
