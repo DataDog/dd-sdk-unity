@@ -48,6 +48,9 @@ namespace Datadog.Unity.Desktop
         [DllImport("ddsdkcpp", EntryPoint = "dd_core_config_set_batch_processing_level", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void SetCoreBatchProcessingLevel(IntPtr configuration, BatchProcessingLevel batchProcessingLevel);
 
+        [DllImport("ddsdkcpp", EntryPoint = "dd_core_config_set_diagnostic_handler", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void SetCoreDiagnosticHandler(IntPtr configuration, DiagnosticHandler handler);
+
         [DllImport("ddsdkcpp", EntryPoint = "dd_core_config_set_diagnostic_threshold", CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern void SetCoreDiagnosticThreshold(IntPtr configuration, DiagnosticLevel level);
 
@@ -105,5 +108,15 @@ namespace Datadog.Unity.Desktop
             Warning,
             Error,
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct DiagnosticMessage
+        {
+            internal DiagnosticLevel Level;
+            internal IntPtr Text;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        internal delegate void DiagnosticHandler(IntPtr message, IntPtr userdata);
     }
 }

@@ -105,6 +105,7 @@ namespace Datadog.Unity.Desktop
 
             try
             {
+                DatadogNative.SetCoreDiagnosticHandler(configuration, DatadogDesktopDiagnostics.Handler);
                 Directory.CreateDirectory(Application.persistentDataPath);
                 DatadogNative.SetCoreStoragePath(configuration, Application.persistentDataPath);
                 DatadogNative.SetCoreSite(configuration, ToNativeSite(options.Site));
