@@ -134,7 +134,15 @@ class GitHubOperations:
         self.repository.get_git_ref(f"heads/{name}").delete()
 
     def create_reference(self, ref: str, sha: str) -> None:
-        self.repository.create_git_ref(f"refs/{ref}", sha)
+        try:
+            self.repository.create_git_ref(f"refs/{ref}", sha)
+        except GithubException as error:
+            # Re-read after a creation conflict so concurrent tag creation is safe too.
+            if error.status != 422 or not ref.startswith("tags/"):
+                raise
+            if self.reference_sha(ref) != sha:
+                raise
+            get_default_logger().info(f"Reusing {ref} at {sha}")
 
     def create_release(self, version: str, sha: str, notes: str) -> None:
         self.repository.create_git_release(

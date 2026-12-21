@@ -47,14 +47,14 @@ def test_existing_publication_stops_before_unpacking(publication_inputs, monkeyp
     unpack = Mock()
     monkeypatch.setattr(publication, "extract_package", unpack)
     if existing == "source-tag":
-        source.reference_sha.return_value = SOURCE
+        source.reference_sha.return_value = "d" * 40
     elif existing == "package-tag":
         package.reference_sha.return_value = PUBLISHED
         package.reference_sha.side_effect = None
     else:
         package.release.return_value = Mock()
 
-    with pytest.raises(ValueError, match="already exists"):
+    with pytest.raises(ValueError, match="points to|already exists"):
         publication.publish(
             source,
             package,
@@ -66,6 +66,42 @@ def test_existing_publication_stops_before_unpacking(publication_inputs, monkeyp
 
     unpack.assert_not_called()
     distribution.push.assert_not_called()
+    source.create_reference.assert_not_called()
+    package.create_release.assert_not_called()
+    source.delete_branch.assert_not_called()
+
+
+def test_publish_retry_after_source_tag_creation(publication_inputs):
+    source, package, distribution = publication_inputs
+    tag_sha = None
+
+    def create_tag(ref, sha):
+        nonlocal tag_sha
+        tag_sha = sha
+
+    source.reference_sha.side_effect = lambda ref: tag_sha
+    source.create_reference.side_effect = create_tag
+    distribution.push.side_effect = [RuntimeError("push failed"), PUBLISHED]
+
+    def publish():
+        publication.publish(
+            source,
+            package,
+            Path("package.tar.gz"),
+            version="1.7.2",
+            source_sha=SOURCE,
+            package_token="token",
+        )
+
+    with pytest.raises(RuntimeError, match="push failed"):
+        publish()
+    assert tag_sha == SOURCE
+    package.create_release.assert_not_called()
+    source.delete_branch.assert_not_called()
+
+    publish()
+    package.create_release.assert_called_once_with("1.7.2", PUBLISHED, "- Reviewed notes.")
+    source.delete_branch.assert_called_once_with("release/1.7.2", SOURCE)
 
 
 def test_publish_requires_review_before_unpacking(publication_inputs, monkeypatch):
@@ -121,9 +157,11 @@ def test_publish_releases_the_signed_package_only_after_push(publication_inputs,
     distribution.repository.git.add.assert_called_once_with("--all", "--force")
 
 
-def test_publish_dry_run_does_not_change_remote_state(publication_inputs, caplog):
+@pytest.mark.parametrize("source_tag_sha", [None, SOURCE])
+def test_publish_dry_run_does_not_change_remote_state(publication_inputs, caplog, source_tag_sha):
     caplog.set_level("INFO")
     source, package, distribution = publication_inputs
+    source.reference_sha.return_value = source_tag_sha
     publication.publish(
         source,
         package,
