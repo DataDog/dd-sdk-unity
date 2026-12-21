@@ -124,10 +124,10 @@ namespace Datadog.Unity.Tests.Integration
 
             var clock = Stopwatch.StartNew();
             MockServerSnapshot snapshot = null;
-            TimeSpan remaining;
-            while ((remaining = duration - clock.Elapsed) > TimeSpan.Zero)
+            while (clock.Elapsed < duration)
             {
-                snapshot = await ReadSnapshot(remaining);
+                // A nearly elapsed observation window must not give HTTP requests a near-zero timeout.
+                snapshot = await ReadSnapshot();
                 var value = select(snapshot);
                 var ready = until(value);
                 if (!expectsResults && !ready)

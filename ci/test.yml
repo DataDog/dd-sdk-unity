@@ -138,7 +138,6 @@ integration-test-macos:
   image: "$MAC_IMAGE"
   tags:
     - macos:tart
-  allow_failure: true
   timeout: 1h
   variables:
     # Reserve time for cleanup and artifact upload before the job limit.
