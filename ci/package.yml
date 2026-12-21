@@ -40,12 +40,14 @@ package-ios:
 package-android:
   extends: .needs-unity-license
   stage: package
-  image: "$MAC_IMAGE"
+  image: "$ANDROID_IMAGE"
   tags:
-    - macos:tart
+    - arch:amd64
+  variables:
+    UNITY_SUPPORT_PATH: /usr/share/unity3d/config
   script:
     - !reference [.shared, init-scripts]
-    - !reference [.shared, install-unity]
+    - !reference [.shared, install-unity-linux]
     - !reference [.shared, demo-config]
     - dd-unity-build-demo --platform android --client-token "${DEMO_CLIENT_TOKEN:-}" --application-id "${DEMO_APPLICATION_ID:-}"
   artifacts:

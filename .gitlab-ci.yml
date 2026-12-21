@@ -1,5 +1,4 @@
 include:
-  - 'https://gitlab-templates.ddbuild.io/slack-notifier/v3-sdm/template.yml'
   - local: ci/shared.yml
   - local: ci/build-image.yml
   - local: ci/test.yml
@@ -40,15 +39,3 @@ stages:
   - release-prepare
   - release-publish
   - release-integrate
-  - post
-
-notify-pipeline-succeeded:
-  stage: post
-  tags: [ "arch:amd64" ]
-  image: "$BUILDENV_REGISTRY/images/docker:24.0.4-gbi-focal"
-  when: on_success
-  except:
-    - schedules
-    - develop
-  script:
-    - echo "Pipeline did succeed"
