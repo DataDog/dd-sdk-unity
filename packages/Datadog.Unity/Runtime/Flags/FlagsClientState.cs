@@ -20,10 +20,10 @@ namespace Datadog.Unity.Flags
         /// <summary>The client is fetching new flags for a context change.</summary>
         Reconciling,
 
-        /// <summary>The client has stale cached flags (network failed).</summary>
+        /// <summary>The last fetch failed. The client still has earlier flags for the current user.</summary>
         Stale,
 
-        /// <summary>An unrecoverable error occurred.</summary>
+        /// <summary>The last fetch failed and the client has no flags for the current user.</summary>
         Error,
     }
 }

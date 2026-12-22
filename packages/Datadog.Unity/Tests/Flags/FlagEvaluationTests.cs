@@ -331,5 +331,25 @@ namespace Datadog.Unity.Flags.Tests
 
             Assert.IsTrue(_repository.HasConfiguration());
         }
+
+        [Test]
+        public void RepositoryHidesFlagsAndContextOfADifferentUser()
+        {
+            var loaded = new FlagsEvaluationContext("user-1");
+            _repository.SetFlagsAndContext(loaded, new Dictionary<string, FlagAssignment>
+            {
+                ["flag"] = new FlagAssignment("boolean", true, true, "alloc", "on", "STATIC"),
+            });
+
+            _repository.PrepareForContext(new FlagsEvaluationContext("user-2"));
+            Assert.IsNull(_repository.Context);
+            Assert.IsNull(_repository.GetFlagAssignment("flag"));
+            Assert.IsFalse(_repository.HasConfiguration());
+
+            _repository.PrepareForContext(new FlagsEvaluationContext("user-1"));
+            Assert.AreSame(loaded, _repository.Context);
+            Assert.IsNotNull(_repository.GetFlagAssignment("flag"));
+            Assert.IsTrue(_repository.HasConfiguration());
+        }
     }
 }

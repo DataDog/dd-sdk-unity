@@ -26,8 +26,23 @@ namespace Datadog.Unity.Flags
 
         /// <summary>Sets the evaluation context and fetches precomputed flag assignments.</summary>
         /// <remarks>
-        /// Must be called from Unity's main thread.
+        /// <para>Must be called from Unity's main thread.</para>
+        /// <para>
+        /// When the targeting key changes, evaluations return default values until flags for the new
+        /// user are fetched. When only attributes change, the previous flags for that user stay in use
+        /// until the fetch succeeds.
+        /// </para>
+        /// <para>
+        /// A newer call replaces a pending one: the older result is ignored. A call with the same
+        /// context as the pending one waits for the same fetch.
+        /// </para>
         /// </remarks>
+        /// <param name="context">The targeting key and attributes to fetch flags for.</param>
+        /// <param name="onComplete">
+        /// Optional callback, invoked once: <c>true</c> when flags for <paramref name="context"/> were
+        /// fetched and installed, <c>false</c> when the fetch failed, a newer call replaced it, or the
+        /// client was disposed.
+        /// </param>
         void SetEvaluationContext(FlagsEvaluationContext context, Action<bool> onComplete = null);
 
         /// <remarks>

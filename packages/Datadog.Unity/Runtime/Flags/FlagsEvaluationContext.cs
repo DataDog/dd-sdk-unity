@@ -57,6 +57,26 @@ namespace Datadog.Unity.Flags
             Attributes = new ReadOnlyDictionary<string, string>(flat);
         }
 
+        internal bool HasSameValues(FlagsEvaluationContext other)
+        {
+            if (other == null
+                || TargetingKey != other.TargetingKey
+                || Attributes.Count != other.Attributes.Count)
+            {
+                return false;
+            }
+
+            foreach (var attribute in Attributes)
+            {
+                if (!other.Attributes.TryGetValue(attribute.Key, out var value) || value != attribute.Value)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private static void Flatten(Dictionary<string, object> source, string prefix, Dictionary<string, string> result)
         {
             foreach (var kvp in source)
