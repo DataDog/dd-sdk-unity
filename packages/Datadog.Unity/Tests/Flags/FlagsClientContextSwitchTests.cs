@@ -388,7 +388,7 @@ namespace Datadog.Unity.Flags.Tests
 
         // Holds each request until the test completes it. A success returns one flag whose value is
         // the targeting key of the request, so a value shows which user it was fetched for.
-        private sealed class DeferredFetcher : PrecomputeAssignmentsFetcher
+        internal sealed class DeferredFetcher : PrecomputeAssignmentsFetcher
         {
             private readonly List<Action<bool>> _requests = new();
 
@@ -401,7 +401,7 @@ namespace Datadog.Unity.Flags.Tests
 
             public override void Fetch(
                 FlagsEvaluationContext context,
-                Action<Dictionary<string, FlagAssignment>> onComplete)
+                Action<Dictionary<string, FlagAssignment>, string> onComplete)
             {
                 RequestedUsers.Add(context.TargetingKey);
                 _requests.Add(success =>

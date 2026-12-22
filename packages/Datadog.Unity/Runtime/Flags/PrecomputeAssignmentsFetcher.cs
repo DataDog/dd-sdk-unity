@@ -51,8 +51,9 @@ namespace Datadog.Unity.Flags
         /// <summary>
         /// Fetches precomputed assignments for the given evaluation context.
         /// Uses a callback since UnityWebRequest can be used from coroutines.
+        /// The callback gets the flags and the response body, or null for both when the fetch failed.
         /// </summary>
-        public virtual void Fetch(FlagsEvaluationContext context, Action<Dictionary<string, FlagAssignment>> onComplete)
+        public virtual void Fetch(FlagsEvaluationContext context, Action<Dictionary<string, FlagAssignment>, string> onComplete)
         {
             try
             {
@@ -88,13 +89,13 @@ namespace Datadog.Unity.Flags
             {
                 _logger?.Log(Logs.DdLogLevel.Warn, $"Error fetching flag assignments: {e.Message}");
                 _logger?.TelemetryError("Error fetching flag assignments", e);
-                onComplete?.Invoke(null);
+                onComplete?.Invoke(null, null);
             }
         }
 
         internal void HandleResponse(
             IPrecomputeResponse response,
-            Action<Dictionary<string, FlagAssignment>> onComplete)
+            Action<Dictionary<string, FlagAssignment>, string> onComplete)
         {
             try
             {
@@ -103,7 +104,7 @@ namespace Datadog.Unity.Flags
                     var errorDetail = ExtractServerError(response.Body, response.StatusCode);
                     _logger?.Log(Logs.DdLogLevel.Warn,
                         $"Failed to fetch flag assignments (HTTP {response.StatusCode}): {errorDetail}");
-                    onComplete?.Invoke(null);
+                    onComplete?.Invoke(null, null);
                     return;
                 }
 
@@ -118,7 +119,7 @@ namespace Datadog.Unity.Flags
                     : null;
                 try
                 {
-                    onComplete?.Invoke(parsed ? flags : null);
+                    onComplete?.Invoke(parsed ? flags : null, parsed ? response.Body : null);
                 }
                 finally
                 {
@@ -133,7 +134,7 @@ namespace Datadog.Unity.Flags
             {
                 _logger?.Log(Logs.DdLogLevel.Warn, $"Error parsing flag assignments: {e.Message}");
                 _logger?.TelemetryError("Error parsing flag assignments", e);
-                onComplete?.Invoke(null);
+                onComplete?.Invoke(null, null);
             }
         }
 
@@ -215,7 +216,10 @@ namespace Datadog.Unity.Flags
         }
 
         // Returns false when the body is empty, is not JSON, or has no flags object; flags is then empty.
-        internal static bool TryParseResponse(string json, out Dictionary<string, FlagAssignment> flags)
+        internal static bool TryParseResponse(
+            string json,
+            out Dictionary<string, FlagAssignment> flags,
+            bool fromCache = false)
         {
             flags = new Dictionary<string, FlagAssignment>();
 
@@ -249,7 +253,8 @@ namespace Datadog.Unity.Flags
                     doLog: dto.DoLog,
                     allocationKey: dto.AllocationKey,
                     variationKey: dto.VariationKey,
-                    reason: dto.Reason);
+                    reason: dto.Reason,
+                    fromCache: fromCache);
             }
 
             return true;

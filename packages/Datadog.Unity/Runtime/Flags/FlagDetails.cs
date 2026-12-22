@@ -50,7 +50,10 @@ namespace Datadog.Unity.Flags
         /// <summary>Gets the variant served (null if not found).</summary>
         public string Variant { get; }
 
-        /// <summary>Gets the evaluation reason (null if not found).</summary>
+        /// <summary>
+        /// Gets the evaluation reason (null if not found). The reason is <c>CACHED</c> when the value was
+        /// stored by an earlier session and no fetch has replaced it yet.
+        /// </summary>
         public string Reason { get; }
 
         /// <summary>Gets the evaluation error (null if successful).</summary>

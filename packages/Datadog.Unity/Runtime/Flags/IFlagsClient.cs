@@ -33,6 +33,11 @@ namespace Datadog.Unity.Flags
         /// until the fetch succeeds.
         /// </para>
         /// <para>
+        /// The last fetched flags are stored on the device, except on WebGL. After a restart they are
+        /// usable at once, and also when the fetch fails, but only if the targeting key, all attributes
+        /// and the Datadog configuration are the same as for the stored flags.
+        /// </para>
+        /// <para>
         /// A newer call replaces a pending one: the older result is ignored. A call with the same
         /// context as the pending one waits for the same fetch.
         /// </para>

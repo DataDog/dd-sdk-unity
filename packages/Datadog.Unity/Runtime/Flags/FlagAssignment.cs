@@ -20,7 +20,8 @@ namespace Datadog.Unity.Flags
             bool doLog,
             string allocationKey,
             string variationKey,
-            string reason)
+            string reason,
+            bool fromCache = false)
         {
             VariationType = variationType ?? string.Empty;
             VariationValue = variationValue;
@@ -28,6 +29,7 @@ namespace Datadog.Unity.Flags
             AllocationKey = allocationKey;
             VariationKey = variationKey ?? string.Empty;
             Reason = reason ?? string.Empty;
+            FromCache = fromCache;
         }
 
         /// <summary>
@@ -59,6 +61,12 @@ namespace Datadog.Unity.Flags
         /// Gets the resolution reason (DEFAULT, TARGETING_MATCH, RULE_MATCH, etc.).
         /// </summary>
         public string Reason { get; }
+
+        /// <summary>
+        /// Gets whether the assignment was stored by an earlier session. <see cref="Reason"/> is then still
+        /// the reason from the server.
+        /// </summary>
+        public bool FromCache { get; }
 
         /// <summary>
         /// Attempts to get the variation value as the specified type.

@@ -23,6 +23,9 @@ namespace Datadog.Unity.Tests.Integration.Flags
         public void SetUp()
         {
             _precomputePayload = Resources.Load<TextAsset>("PrecomputePayload").text;
+
+            // Flags that another test stored would change the result of a failed fetch.
+            DdFlags.ClearCache();
         }
 
         [TearDown]
@@ -172,6 +175,52 @@ namespace Datadog.Unity.Tests.Integration.Flags
             await AsyncTestHelpers.WaitUntil(() => done);
 
             Assert.AreEqual(FlagsClientState.Stale, client.State);
+        }
+
+        // ─── Stored assignments ──────────────────────────────────────────────────────
+        [Test]
+        [Category("integration")]
+
+        // WebGL does not store assignments.
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WebGLPlayer })]
+        public async Task Restart_ServerError_ServesStoredFlags([Values("user-123", "user-456")] string nextUser)
+        {
+            await InitFlags("user-123");
+            DdFlags.Shutdown();
+            await MockServer.ConfigureResponse("/precompute-assignments", 500, "{\"error\":\"server error\"}");
+
+            DdFlags.Enable(MakeConfig());
+            var client = DdFlags.Instance.CreateClient();
+            var isSameUser = nextUser == "user-123";
+            var expected = isSameUser ? "red" : "default";
+            var done = false;
+            client.SetEvaluationContext(new FlagsEvaluationContext(nextUser), _ => done = true);
+
+            await AsyncTestHelpers.WaitUntil(() => done);
+            if (isSameUser)
+            {
+                // A slow disk can deliver the stored flags after the fetch failed.
+                await AsyncTestHelpers.WaitUntil(() => client.State == FlagsClientState.Stale);
+            }
+
+            Assert.AreEqual(isSameUser ? FlagsClientState.Stale : FlagsClientState.Error, client.State);
+            var details = client.GetStringDetails("string-flag", "default");
+            Assert.AreEqual(expected, details.Value);
+            Assert.AreEqual(isSameUser ? "CACHED" : null, details.Reason);
+        }
+
+        [Test]
+        [Category("integration")]
+        [UnityPlatform(exclude = new[] { RuntimePlatform.WebGLPlayer })]
+        public async Task ClearAllData_DeletesStoredFlags()
+        {
+            await InitFlags("user-123");
+            DdFlags.Shutdown();
+
+            DatadogSdk.Instance.ClearAllData();
+
+            await InitFlags("user-123", precomputeStatus: 500, precomputeBody: "{\"error\":\"server error\"}");
+            Assert.AreEqual(FlagsClientState.Error, DdFlags.Instance.GetClient().State);
         }
 
         // ─── Group 3: Exposure telemetry ─────────────────────────────────────────────

@@ -198,9 +198,9 @@ namespace Datadog.Unity.Flags.Tests
 
             public override void Fetch(
                 FlagsEvaluationContext context,
-                Action<Dictionary<string, FlagAssignment>> onComplete)
+                Action<Dictionary<string, FlagAssignment>, string> onComplete)
             {
-                onComplete(_results.Dequeue());
+                onComplete(_results.Dequeue(), null);
             }
         }
 
@@ -257,7 +257,7 @@ namespace Datadog.Unity.Flags.Tests
 
             public override void Fetch(
                 FlagsEvaluationContext context,
-                Action<Dictionary<string, FlagAssignment>> onComplete)
+                Action<Dictionary<string, FlagAssignment>, string> onComplete)
             {
                 HandleResponse(new SuccessResponse(_bodies.Dequeue()), onComplete);
             }
