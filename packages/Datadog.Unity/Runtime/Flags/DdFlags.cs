@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
@@ -34,7 +35,14 @@ namespace Datadog.Unity.Flags
         /// </summary>
         public static readonly DdFlags Instance = new();
 
+        // Limits how long quitting waits for assignments that are not stored yet.
+        private static readonly TimeSpan ShutdownFlushTimeout = TimeSpan.FromMilliseconds(500);
+
+        // Unity gives this path only on the main thread, but ClearAllData can run on any thread.
+        private static string _cacheDirectory;
+
         private FlagsConfiguration _configuration;
+        private FlagsCache _cache;
         private EvpTelemetrySender _telemetrySender;
         private IInternalLogger _logger;
         private CanonicalFlagSelection _flagSelection;
@@ -44,6 +52,62 @@ namespace Datadog.Unity.Flags
         private readonly object _lock = new();
 
         private DdFlags() { }
+
+        // Runs even if the app never enables Flags, because ClearAllData must delete the assignments
+        // that an earlier session stored.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void PrepareCache()
+        {
+            // The WebGL file system needs an explicit sync, and WebGL has no background threads.
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                return;
+            }
+
+            // The path is empty when the device storage is not available.
+            var root = Application.persistentDataPath;
+            if (string.IsNullOrEmpty(root))
+            {
+                return;
+            }
+
+            _cacheDirectory = Path.Combine(root, "com.datadoghq.unity.flags");
+            DatadogSdk.ClearAllDataRequested -= ClearCache;
+            DatadogSdk.ClearAllDataRequested += ClearCache;
+        }
+
+        internal static void ClearCache()
+        {
+            FlagsCache cache;
+            lock (Instance._lock)
+            {
+                cache = Instance._cache;
+            }
+
+            cache ??= CreateCache(DatadogSdk.Instance?.InternalLogger);
+            cache?.Clear();
+        }
+
+        // Returns null when this platform has no cache.
+        private static FlagsCache CreateCache(IInternalLogger logger) =>
+            _cacheDirectory == null ? null : new FlagsCache(new FlagsCacheFileStore(_cacheDirectory, logger));
+
+        // Stored assignments can be fetched again, so they do not belong in a device backup.
+        private static void ExcludeCacheFromBackup(IInternalLogger logger)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            try
+            {
+                Directory.CreateDirectory(_cacheDirectory);
+                UnityEngine.iOS.Device.SetNoBackupFlag(_cacheDirectory);
+            }
+            catch (Exception e)
+            {
+                logger?.Log(DdLogLevel.Warn,
+                    $"Unable to exclude cached flag assignments from backups ({e.GetType().Name}).");
+            }
+#endif
+        }
 
         /// <summary>
         /// Enables the Datadog Flags feature. Must be called from the Unity main thread
@@ -187,11 +251,28 @@ namespace Datadog.Unity.Flags
                     logger: _logger,
                     trackExposures: _configuration.TrackExposures,
                     trackEvaluations: _configuration.TrackEvaluations,
-                    onExposure: onExposure);
+                    onExposure: onExposure,
+                    cache: CreateClientCache(name, options));
 
                 _clients[name] = client;
                 return client;
             }
+        }
+
+        private FlagsClientCache CreateClientCache(string name, DatadogConfigurationOptions options)
+        {
+            if (_cache == null)
+            {
+                return null;
+            }
+
+            var site = options?.Site ?? DatadogSite.Us1;
+            var env = options?.Env;
+            var clientToken = options?.ClientToken;
+            var customEndpoint = _configuration.CustomFlagsEndpoint;
+            var flagSelection = _flagSelection;
+            return new FlagsClientCache(_cache, name, context => FlagsCacheKey.Create(
+                site, env, clientToken, customEndpoint, flagSelection, context));
         }
 
         internal IFlagsClient GetClient(string name = FlagsClient.DefaultName)
@@ -210,6 +291,12 @@ namespace Datadog.Unity.Flags
             _logger = logger;
             _flagSelectionReporter = new FlagSelectionReporter(logger);
             _flagSelection = ResolveFlagSelection(configuration.FlagSelection, _flagSelectionReporter);
+            lock (_lock)
+            {
+                _cache = CreateCache(logger);
+            }
+
+            ExcludeCacheFromBackup(logger);
             _isEnabled = true;
         }
 
@@ -278,8 +365,10 @@ namespace Datadog.Unity.Flags
         private void ShutdownInternal()
         {
             List<IFlagsClient> clientsToDispose;
+            FlagsCache cache;
             lock (_lock)
             {
+                cache = _cache;
                 clientsToDispose = new List<IFlagsClient>(_clients.Values);
                 _clients.Clear();
             }
@@ -288,6 +377,8 @@ namespace Datadog.Unity.Flags
             {
                 client.Dispose();
             }
+
+            cache?.Flush(ShutdownFlushTimeout);
         }
     }
 }

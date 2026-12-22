@@ -63,6 +63,26 @@ namespace Datadog.Unity.Tests
         }
 
         [Test]
+        public void ClearAllDataClearsThePlatformAndNotifiesOtherAssemblies()
+        {
+            var requests = 0;
+            Action onRequest = () => requests++;
+            DatadogSdk.InitWithPlatform(_platform, _options);
+            DatadogSdk.ClearAllDataRequested += onRequest;
+            try
+            {
+                DatadogSdk.Instance.ClearAllData();
+            }
+            finally
+            {
+                DatadogSdk.ClearAllDataRequested -= onRequest;
+            }
+
+            _platform.Received(1).ClearAllData();
+            Assert.AreEqual(1, requests);
+        }
+
+        [Test]
         public void FailedInitializationDisposesPlatform()
         {
             _platform.CreateWorker(Arg.Any<IInternalLogger>()).Throws(new InvalidOperationException("initialization failed"));

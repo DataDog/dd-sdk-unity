@@ -15,6 +15,8 @@ namespace Datadog.Unity.Flags
     {
         public const string DefaultName = "default";
 
+        private const string CachedReason = "CACHED";
+
         private readonly object _lock = new();
         private readonly FlagsRepository _repository;
         private readonly ExposureTracker _exposureTracker;
@@ -24,9 +26,13 @@ namespace Datadog.Unity.Flags
         private readonly bool _trackExposures;
         private readonly bool _trackEvaluations;
         private readonly Action<ExposureEvent> _onExposure;
+        private readonly FlagsClientCache _cache;
 
         private FlagsClientState _state;
         private bool _disposed;
+
+        // The context of the latest request, also after its fetch ends.
+        private FlagsEvaluationContext _requestedContext;
 
         // The latest request, until its fetch ends. Results for any other request are ignored.
         private ContextRequest _pendingRequest;
@@ -40,7 +46,8 @@ namespace Datadog.Unity.Flags
             bool trackExposures,
             bool trackEvaluations,
             Action<ExposureEvent> onExposure,
-            FlagsClientState initialState = FlagsClientState.NotReady)
+            FlagsClientState initialState = FlagsClientState.NotReady,
+            FlagsClientCache cache = null)
         {
             _repository = repository;
             _exposureTracker = exposureTracker;
@@ -51,6 +58,8 @@ namespace Datadog.Unity.Flags
             _trackEvaluations = trackEvaluations;
             _onExposure = onExposure;
             _state = initialState;
+            _cache = cache;
+            _cache?.NotifyWhenLoaded(OnCacheLoaded);
         }
 
         /// <summary>
@@ -124,6 +133,9 @@ namespace Datadog.Unity.Flags
                     "Provide a stable, unique targeting key per user (e.g. user ID).");
             }
 
+            // Wait outside the lock, so that other threads can read the state.
+            _cache?.WaitForLoad();
+
             ContextRequest request = null;
             lock (_lock)
             {
@@ -137,7 +149,9 @@ namespace Datadog.Unity.Flags
 
                     request = new ContextRequest(context, onComplete);
                     _pendingRequest = request;
+                    _requestedContext = context;
                     _repository.PrepareForContext(context);
+                    InstallCachedFlags();
                 }
             }
 
@@ -157,7 +171,7 @@ namespace Datadog.Unity.Flags
                 return;
             }
 
-            _fetcher.Fetch(context, flags => CompleteRequest(request, flags));
+            _fetcher.Fetch(context, (flags, responseBody) => CompleteRequest(request, flags, responseBody));
         }
 
         // --- Type-safe value accessors ---
@@ -244,7 +258,7 @@ namespace Datadog.Unity.Flags
                 key: key,
                 value: value,
                 variant: assignment.VariationKey,
-                reason: assignment.Reason,
+                reason: assignment.FromCache ? CachedReason : assignment.Reason,
                 allocationKey: assignment.AllocationKey);
 
             TrackEvaluation(key, assignment, context, null);
@@ -286,7 +300,43 @@ namespace Datadog.Unity.Flags
             }
         }
 
-        private void CompleteRequest(ContextRequest request, Dictionary<string, FlagAssignment> flags)
+        // A slow read can end after SetEvaluationContext stopped waiting for it, or after the fetch failed.
+        private void OnCacheLoaded()
+        {
+            bool isStale;
+            lock (_lock)
+            {
+                isStale = !_disposed && InstallCachedFlags() && _state == FlagsClientState.Error;
+            }
+
+            if (isStale)
+            {
+                TransitionState(FlagsClientState.Stale);
+            }
+        }
+
+        // Call with the lock held. Stored flags never replace usable flags. Returns true when it installs flags.
+        private bool InstallCachedFlags()
+        {
+            if (_cache == null || _requestedContext == null || _repository.HasConfiguration())
+            {
+                return false;
+            }
+
+            var flags = _cache.Take(_requestedContext);
+            if (flags == null)
+            {
+                return false;
+            }
+
+            _repository.SetFlagsAndContext(_requestedContext, flags);
+            return true;
+        }
+
+        private void CompleteRequest(
+            ContextRequest request,
+            Dictionary<string, FlagAssignment> flags,
+            string responseBody)
         {
             bool isLatest;
             var newState = FlagsClientState.Ready;
@@ -299,9 +349,12 @@ namespace Datadog.Unity.Flags
                     if (flags != null)
                     {
                         _repository.SetFlagsAndContext(request.Context, flags);
+                        _cache?.Save(request.Context, request.StartedAt, responseBody);
                     }
                     else
                     {
+                        InstallCachedFlags();
+
                         // Serve this user's last configuration as Stale, even when it has no flags.
                         newState = _repository.HasConfiguration() ? FlagsClientState.Stale : FlagsClientState.Error;
                     }
@@ -406,6 +459,9 @@ namespace Datadog.Unity.Flags
         {
             public readonly FlagsEvaluationContext Context;
             public readonly List<Action<bool>> Callbacks;
+
+            // Unix milliseconds.
+            public readonly long StartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
             public ContextRequest(FlagsEvaluationContext context, Action<bool> onComplete)
             {

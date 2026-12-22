@@ -341,7 +341,7 @@ namespace Datadog.Unity.Flags.Tests
             Dictionary<string, FlagAssignment> installed = null;
             var reportedBeforeInstall = true;
 
-            MakeFetcher(logger, Selection).HandleResponse(response, flags =>
+            MakeFetcher(logger, Selection).HandleResponse(response, (flags, _) =>
             {
                 installed = flags;
                 reportedBeforeInstall = logger.ReceivedCalls().Any();
@@ -360,7 +360,7 @@ namespace Datadog.Unity.Flags.Tests
             var response = new FakeResponse();
             Dictionary<string, FlagAssignment> installed = null;
 
-            MakeFetcher(logger, null).HandleResponse(response, flags => installed = flags);
+            MakeFetcher(logger, null).HandleResponse(response, (flags, _) => installed = flags);
 
             Assert.IsTrue(installed.ContainsKey("a"));
             Assert.AreEqual(0, response.HeaderReads);
@@ -374,7 +374,7 @@ namespace Datadog.Unity.Flags.Tests
             var response = new FakeResponse { Succeeded = false, StatusCode = 500, Body = @"{""error"": ""down""}" };
             var installed = new Dictionary<string, FlagAssignment>();
 
-            MakeFetcher(logger, Selection).HandleResponse(response, flags => installed = flags);
+            MakeFetcher(logger, Selection).HandleResponse(response, (flags, _) => installed = flags);
 
             Assert.IsNull(installed);
             Assert.AreEqual(0, response.HeaderReads);
@@ -391,7 +391,7 @@ namespace Datadog.Unity.Flags.Tests
             var response = new FakeResponse { Body = body };
             var installed = new Dictionary<string, FlagAssignment>();
 
-            MakeFetcher(logger, Selection).HandleResponse(response, flags => installed = flags);
+            MakeFetcher(logger, Selection).HandleResponse(response, (flags, _) => installed = flags);
 
             Assert.IsNull(installed);
             Assert.AreEqual(0, response.HeaderReads);
@@ -409,7 +409,7 @@ namespace Datadog.Unity.Flags.Tests
             var logger = Substitute.For<IInternalLogger>();
             var installed = new Dictionary<string, FlagAssignment>();
 
-            MakeFetcher(logger, null).HandleResponse(new FakeResponse { Body = body }, flags => installed = flags);
+            MakeFetcher(logger, null).HandleResponse(new FakeResponse { Body = body }, (flags, _) => installed = flags);
 
             Assert.IsNull(installed);
             logger.Received(1).Log(Arg.Any<DdLogLevel>(), Arg.Any<string>());
@@ -422,7 +422,7 @@ namespace Datadog.Unity.Flags.Tests
             var logger = Substitute.For<IInternalLogger>();
             var response = new FakeResponse { Body = @"{""data"": {""attributes"": {""flags"": {}}}}" };
 
-            MakeFetcher(logger, null).HandleResponse(response, _ => { });
+            MakeFetcher(logger, null).HandleResponse(response, (_, __) => { });
 
             logger.DidNotReceive().Log(Arg.Any<DdLogLevel>(), Arg.Any<string>());
         }
@@ -434,7 +434,7 @@ namespace Datadog.Unity.Flags.Tests
             var response = new FakeResponse { Body = @"{""data"": {""attributes"": {""flags"": {}}}}" };
             Dictionary<string, FlagAssignment> installed = null;
 
-            MakeFetcher(logger, Selection).HandleResponse(response, flags => installed = flags);
+            MakeFetcher(logger, Selection).HandleResponse(response, (flags, _) => installed = flags);
 
             Assert.IsNotNull(installed);
             Assert.AreEqual(0, installed.Count);
@@ -450,7 +450,7 @@ namespace Datadog.Unity.Flags.Tests
             var logger = Substitute.For<IInternalLogger>();
             var response = new FakeResponse { IgnoredHeader = header };
 
-            MakeFetcher(logger, Selection).HandleResponse(response, _ => { });
+            MakeFetcher(logger, Selection).HandleResponse(response, (_, __) => { });
 
             Assert.AreEqual(1, response.HeaderReads);
             logger.DidNotReceive().Log(Arg.Any<DdLogLevel>(), Arg.Any<string>());

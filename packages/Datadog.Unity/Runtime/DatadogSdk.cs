@@ -27,6 +27,11 @@ namespace Datadog.Unity
     {
         public static readonly DatadogSdk Instance = new();
 
+        /// <summary>
+        /// Lets assemblies that this one does not reference delete their own data in <see cref="ClearAllData"/>.
+        /// </summary>
+        internal static event Action ClearAllDataRequested;
+
         private IDatadogPlatform _platform;
 
         private DdUnityLogHandler _logHandler;
@@ -322,13 +327,18 @@ namespace Datadog.Unity
         }
 
         /// <summary>
-        /// Clear all data currently stored by the Datadog SDK.
+        /// Clear all data currently stored by the Datadog SDK. This includes feature flag assignments
+        /// that Datadog Flags stored for later sessions. Flags that are in use stay in use.
         /// </summary>
         public void ClearAllData()
         {
             InternalHelpers.Wrap("ClearAllData", () =>
             {
                 _platform.ClearAllData();
+            });
+            InternalHelpers.Wrap("ClearAllData", () =>
+            {
+                ClearAllDataRequested?.Invoke();
             });
         }
 
