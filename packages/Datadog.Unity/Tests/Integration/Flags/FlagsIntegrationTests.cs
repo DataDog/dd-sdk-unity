@@ -129,13 +129,32 @@ namespace Datadog.Unity.Tests.Integration.Flags
             await MockServer.ConfigureResponse("/precompute-assignments", 500, "{\"error\":\"server error\"}");
 
             var done = false;
-            DdFlags.Instance.GetClient().SetEvaluationContext(new FlagsEvaluationContext("user-456"), _ => done = true);
+            DdFlags.Instance.GetClient().SetEvaluationContext(new FlagsEvaluationContext("user-123"), _ => done = true);
             await AsyncTestHelpers.WaitUntil(() => done);
 
             Assert.AreEqual(FlagsClientState.Stale, client.State);
 
             // Old flags still evaluable
             Assert.AreEqual("red", client.GetStringValue("string-flag", "default"));
+        }
+
+        [Test]
+        [Category("integration")]
+        public async Task SetEvaluationContext_ServerErrorAfterUserSwitch_StateIsError()
+        {
+            await InitFlags("user-123");
+            var client = DdFlags.Instance.GetClient();
+            Assert.AreEqual("red", client.GetStringValue("string-flag", "default"));
+
+            await MockServer.ConfigureResponse("/precompute-assignments", 500, "{\"error\":\"server error\"}");
+
+            var done = false;
+            client.SetEvaluationContext(new FlagsEvaluationContext("user-456"), _ => done = true);
+            Assert.AreEqual("default", client.GetStringValue("string-flag", "default"));
+            await AsyncTestHelpers.WaitUntil(() => done);
+
+            Assert.AreEqual(FlagsClientState.Error, client.State);
+            Assert.AreEqual("default", client.GetStringValue("string-flag", "default"));
         }
 
         [Test]

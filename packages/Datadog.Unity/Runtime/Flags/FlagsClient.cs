@@ -3,6 +3,7 @@
 // Copyright 2025-Present Datadog, Inc.
 
 using System;
+using System.Collections.Generic;
 
 namespace Datadog.Unity.Flags
 {
@@ -26,6 +27,9 @@ namespace Datadog.Unity.Flags
 
         private FlagsClientState _state;
         private bool _disposed;
+
+        // The latest request, until its fetch ends. Results for any other request are ignored.
+        private ContextRequest _pendingRequest;
 
         internal FlagsClient(
             FlagsRepository repository,
@@ -102,11 +106,7 @@ namespace Datadog.Unity.Flags
             }
         }
 
-        /// <summary>
-        /// Sets the evaluation context and fetches precomputed flag assignments from the server.
-        /// </summary>
-        /// <param name="context">The evaluation context containing targeting key and attributes.</param>
-        /// <param name="onComplete">Optional callback invoked when the fetch completes (true = success).</param>
+        /// <inheritdoc/>
         public void SetEvaluationContext(FlagsEvaluationContext context, Action<bool> onComplete = null)
         {
             if (context == null)
@@ -124,30 +124,40 @@ namespace Datadog.Unity.Flags
                     "Provide a stable, unique targeting key per user (e.g. user ID).");
             }
 
+            ContextRequest request = null;
+            lock (_lock)
+            {
+                if (!_disposed)
+                {
+                    if (_pendingRequest != null && _pendingRequest.Context.HasSameValues(context))
+                    {
+                        _pendingRequest.Callbacks.Add(onComplete);
+                        return;
+                    }
+
+                    request = new ContextRequest(context, onComplete);
+                    _pendingRequest = request;
+                    _repository.PrepareForContext(context);
+                }
+            }
+
+            if (request == null)
+            {
+                _logger?.Log(Logs.DdLogLevel.Warn, "SetEvaluationContext called on a disposed client. Ignoring.");
+                onComplete?.Invoke(false);
+                return;
+            }
+
             TransitionState(FlagsClientState.Reconciling);
 
-            _fetcher.Fetch(context, flags =>
+            // A state subscriber can set another context before this request starts.
+            if (!IsPending(request))
             {
-                if (flags != null)
-                {
-                    _repository.SetFlagsAndContext(context, flags);
-                    TransitionState(FlagsClientState.Ready);
-                    onComplete?.Invoke(true);
-                }
-                else
-                {
-                    // Serve the last installed configuration as Stale, even when it has no flags.
-                    if (_repository.HasConfiguration())
-                    {
-                        TransitionState(FlagsClientState.Stale);
-                    }
-                    else
-                    {
-                        TransitionState(FlagsClientState.Error);
-                    }
-                    onComplete?.Invoke(false);
-                }
-            });
+                InvokeCallbacks(request, false);
+                return;
+            }
+
+            _fetcher.Fetch(context, flags => CompleteRequest(request, flags));
         }
 
         // --- Type-safe value accessors ---
@@ -204,7 +214,7 @@ namespace Datadog.Unity.Flags
         /// </summary>
         public FlagDetails<T> GetDetails<T>(string key, T defaultValue)
         {
-            var assignment = _repository.GetFlagAssignment(key);
+            var assignment = _repository.GetFlagAssignment(key, out var context);
 
             if (assignment == null)
             {
@@ -216,17 +226,17 @@ namespace Datadog.Unity.Flags
 
                 if (state == FlagsClientState.NotReady || state == FlagsClientState.Reconciling)
                 {
-                    TrackEvaluation(key, null, "PROVIDER_NOT_READY");
+                    TrackEvaluation(key, null, context, "PROVIDER_NOT_READY");
                     return new FlagDetails<T>(key, defaultValue, error: FlagEvaluationError.ProviderNotReady);
                 }
 
-                TrackEvaluation(key, null, "FLAG_NOT_FOUND");
+                TrackEvaluation(key, null, context, "FLAG_NOT_FOUND");
                 return new FlagDetails<T>(key, defaultValue, error: FlagEvaluationError.FlagNotFound);
             }
 
             if (!assignment.TryGetValue<T>(out var value, flagKey: key, logger: _logger))
             {
-                TrackEvaluation(key, assignment, "TYPE_MISMATCH");
+                TrackEvaluation(key, assignment, context, "TYPE_MISMATCH");
                 return new FlagDetails<T>(key, defaultValue, error: FlagEvaluationError.TypeMismatch);
             }
 
@@ -237,7 +247,7 @@ namespace Datadog.Unity.Flags
                 reason: assignment.Reason,
                 allocationKey: assignment.AllocationKey);
 
-            TrackEvaluation(key, assignment, null);
+            TrackEvaluation(key, assignment, context, null);
             return details;
         }
 
@@ -258,6 +268,7 @@ namespace Datadog.Unity.Flags
                     return;
                 }
                 _disposed = true;
+                _pendingRequest = null;
             }
             _evaluationAggregator?.Dispose();
         }
@@ -266,10 +277,63 @@ namespace Datadog.Unity.Flags
         {
             return GetDetails(key, defaultValue).Value;
         }
-        private void TrackEvaluation(string key, FlagAssignment assignment, string flagError)
-        {
-            var context = _repository.Context;
 
+        private bool IsPending(ContextRequest request)
+        {
+            lock (_lock)
+            {
+                return _pendingRequest == request;
+            }
+        }
+
+        private void CompleteRequest(ContextRequest request, Dictionary<string, FlagAssignment> flags)
+        {
+            bool isLatest;
+            var newState = FlagsClientState.Ready;
+            lock (_lock)
+            {
+                isLatest = _pendingRequest == request;
+                if (isLatest)
+                {
+                    _pendingRequest = null;
+                    if (flags != null)
+                    {
+                        _repository.SetFlagsAndContext(request.Context, flags);
+                    }
+                    else
+                    {
+                        // Serve this user's last configuration as Stale, even when it has no flags.
+                        newState = _repository.HasConfiguration() ? FlagsClientState.Stale : FlagsClientState.Error;
+                    }
+                }
+            }
+
+            if (isLatest)
+            {
+                TransitionState(newState);
+            }
+
+            InvokeCallbacks(request, isLatest && flags != null);
+        }
+
+        // Contains callback exceptions, which would otherwise make the fetcher report a failed fetch.
+        private void InvokeCallbacks(ContextRequest request, bool success)
+        {
+            foreach (var callback in request.Callbacks)
+            {
+                try
+                {
+                    callback?.Invoke(success);
+                }
+                catch (Exception ex)
+                {
+                    _logger?.Log(Logs.DdLogLevel.Warn, $"SetEvaluationContext callback threw: {ex}");
+                }
+            }
+        }
+
+        private void TrackEvaluation(string key, FlagAssignment assignment, FlagsEvaluationContext context, string flagError)
+        {
             // Exposure tracking
             if (_trackExposures && assignment != null && assignment.DoLog && flagError == null)
             {
@@ -334,6 +398,19 @@ namespace Datadog.Unity.Flags
                     _logger?.Log(Logs.DdLogLevel.Warn,
                         $"StateChanged subscriber threw: {ex.Message}");
                 }
+            }
+        }
+
+        // One fetch and every caller that waits for it.
+        private sealed class ContextRequest
+        {
+            public readonly FlagsEvaluationContext Context;
+            public readonly List<Action<bool>> Callbacks;
+
+            public ContextRequest(FlagsEvaluationContext context, Action<bool> onComplete)
+            {
+                Context = context;
+                Callbacks = new List<Action<bool>> { onComplete };
             }
         }
     }
