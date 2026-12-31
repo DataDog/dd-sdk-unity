@@ -78,6 +78,7 @@ namespace Datadog.Unity.iOS
                 NonFatalAppHangThreshold = options.RumEnabled && options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : (float?)null,
                 EnableTimeseries = options.EnableTimeseries,
                 TimeseriesTypes = options.TimeseriesTypes,
+                TrackResourceHeaders = ResourceHeaderFilter.ToTelemetryValue(options.TrackResourceHeaders),
             };
             return DatadogJson.Serialize(configuration);
         }
@@ -359,6 +360,9 @@ namespace Datadog.Unity.iOS
 
             [Preserve]
             public TimeseriesTypes TimeseriesTypes { get; set; }
+
+            [Preserve]
+            public string TrackResourceHeaders { get; set; }
         }
     }
 }

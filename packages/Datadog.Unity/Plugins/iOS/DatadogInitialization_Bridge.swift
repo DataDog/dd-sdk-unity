@@ -48,6 +48,7 @@ private struct UnityConfiguration: Decodable {
     let NonFatalAppHangThreshold: Double?
     let EnableTimeseries: Bool
     let TimeseriesTypes: Int
+    let TrackResourceHeaders: String?
 
     func sdkVerbosity() throws -> CoreLoggerLevel {
         switch SdkVerbosity {
@@ -188,7 +189,10 @@ func Datadog_Initialize(optionsJSON: CString, buildID: CString, sdkVersion: CStr
         if options.CrashReportingEnabled {
             CrashReporting.enable()
         }
-        CoreRegistry.default.telemetry.configuration(unityVersion: unityVersion)
+        CoreRegistry.default.telemetry.configuration(
+            trackResourceHeaders: options.TrackResourceHeaders,
+            unityVersion: unityVersion
+        )
         return 1
     } catch {
         let message = "Datadog SDK initialization failed: \(error)"

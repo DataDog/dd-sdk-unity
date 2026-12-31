@@ -47,6 +47,9 @@ namespace Datadog.Unity.Tests.Integration
                 Assert.AreEqual(DatadogSdk.SdkVersion, configurationEvent.ConfigurationSdkVersion);
                 Assert.AreEqual(DatadogConfigurationOptions.Load().TelemetrySampleRate, configurationEvent.TelemetrySampleRate);
             }
+
+            // On WebGL only the RUM configuration event reports header tracking, not the Logs one.
+            Assert.AreEqual(1, configurationEvents.Count(value => value.TrackResourceHeaders == "custom"));
         }
 
         [Test]

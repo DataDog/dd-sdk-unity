@@ -112,6 +112,20 @@ namespace Datadog.Unity.Rum
         public bool IsEnabled => _requestHeaderNames.Count > 0 || _responseHeaderNames.Count > 0;
 
         /// <summary>
+        /// Converts the mode to the `track_resource_headers` value reported in configuration telemetry.
+        /// </summary>
+        /// <returns>The telemetry value, or null when header capture is disabled.</returns>
+        public static string ToTelemetryValue(TrackResourceHeadersMode mode)
+        {
+            return mode switch
+            {
+                TrackResourceHeadersMode.Defaults => "default_headers",
+                TrackResourceHeadersMode.Custom => "custom",
+                _ => null,
+            };
+        }
+
+        /// <summary>
         /// Converts the configuration to the Browser SDK's `trackResourceHeaders` init option, used on WebGL where the
         /// Browser SDK captures resources itself.
         /// </summary>
