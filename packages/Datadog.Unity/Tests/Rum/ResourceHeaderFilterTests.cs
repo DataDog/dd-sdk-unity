@@ -118,6 +118,14 @@ namespace Datadog.Unity.Rum.Tests
             logger.Received(1).Log(DdLogLevel.Warn, Arg.Is<string>(message => message.Contains("x-big-15")));
         }
 
+        [TestCase(TrackResourceHeadersMode.Disabled, null)]
+        [TestCase(TrackResourceHeadersMode.Defaults, "default_headers")]
+        [TestCase(TrackResourceHeadersMode.Custom, "custom")]
+        public void ConvertsTheModeToTheTelemetryValue(TrackResourceHeadersMode mode, string expected)
+        {
+            Assert.AreEqual(expected, ResourceHeaderFilter.ToTelemetryValue(mode));
+        }
+
         [Test]
         public void ConvertsTheConfigurationToTheBrowserSdkOption()
         {

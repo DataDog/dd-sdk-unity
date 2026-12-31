@@ -22,6 +22,8 @@ namespace Datadog.Unity.Tests.Integration.Rum.Decoders
 
         public float TelemetrySampleRate => GetAttribute<float>(rumEvent, "telemetry.configuration.telemetry_sample_rate");
 
+        public string TrackResourceHeaders => GetAttribute<string>(rumEvent, "telemetry.configuration.track_resource_headers");
+
         public string Message => GetAttribute<string>(rumEvent, "telemetry.message");
 
         public string Reason => GetAttribute<string>(rumEvent, "telemetry.reason");

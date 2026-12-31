@@ -151,7 +151,7 @@ namespace Datadog.Unity.Android
 
                 using var internalBuilder = new AndroidJavaClass("com.datadog.android.rum._RumInternalProxy");
                 using var internalBuilderCompanion = internalBuilder.GetStatic<AndroidJavaObject>("Companion");
-                internalBuilderCompanion.Call<AndroidJavaObject>("setTelemetryConfigurationEventMapper", rumConfigBuilder, new TelemetryCallback());
+                internalBuilderCompanion.Call<AndroidJavaObject>("setTelemetryConfigurationEventMapper", rumConfigBuilder, new TelemetryCallback(options.TrackResourceHeaders));
 
                 // JankStats does not work for Unity apps, and disabling it entirely safeguards against
                 // known crash issues with androidx.metrics
